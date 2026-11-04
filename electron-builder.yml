@@ -83,15 +83,7 @@ snap:
   grade: stable
   plugs:
     - default
-    - desktop
-    - desktop-legacy
-    - wayland
-    - x11
-    - unity7
-    - network
-    - browser-support
     - camera
-    - audio-playback
     - audio-record
     - password-manager-service
 
