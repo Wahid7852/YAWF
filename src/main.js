@@ -258,9 +258,12 @@ function scheduleReload(reason) {
   reloadBackoffMs = Math.min(reloadBackoffMs * 2, 60000);
 }
 
+let lastBadgeCount = -1;
 function updateBadgeFromTitle(title) {
   const match = title.match(/^\((\d+)\)/);
   const count = match ? parseInt(match[1], 10) : 0;
+  if (count === lastBadgeCount) return; // title changes constantly; only act on a real change
+  lastBadgeCount = count;
   if (tray) tray.setUnreadCount(count);
   if (process.platform === 'linux') app.setBadgeCount(count);
 }
@@ -379,6 +382,8 @@ function createMainWindow() {
       win.hide();
     }
   });
+  // Keep the tray's Show/Hide label honest however the window got shown or hidden.
+  for (const ev of ['show', 'hide']) win.on(ev, () => tray?.rebuildMenu());
 
   win.webContents.on('did-finish-load', () => {
     // The offline page also fires this; resetting then would defeat the backoff.
@@ -396,9 +401,11 @@ function createMainWindow() {
     scheduleReload(`renderer gone: ${details.reason}`);
   });
   win.webContents.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
-    if (code === -3) return;
+    // -3 = aborted (superseded navigation). Subframe failures (an ad/embed iframe) must
+    // not reload the whole app.
+    if (code === -3 || !isMainFrame) return;
     // A blank window with no network is useless (and fails catalog checks).
-    if (isMainFrame) win.loadFile(path.join(__dirname, 'offline.html'));
+    win.loadFile(path.join(__dirname, 'offline.html'));
     scheduleReload(`load failed (${code})`);
   });
   win.webContents.on('page-title-updated', (_e, title) => updateBadgeFromTitle(title));
