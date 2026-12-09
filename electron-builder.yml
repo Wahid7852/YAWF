@@ -11,6 +11,7 @@ files:
   - build/icons/**/*
   - package.json
   - "!**/*.map"
+  - "!**/*.test.js"
 
 linux:
   icon: build/icons

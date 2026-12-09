@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+* Main window remembers its size, position and maximized state
+* Dialogs use a warm light/dark theme that follows the OS
+* Alt+Up/Down chat navigation follows the selected chat and scrolls the list at its edge
+
+### Fixed
+* API rate limit could be dodged by rotating invalid keys; malformed JSON now returns 400
+* Webhook deliveries time out after 10s; custom headers can't override the signature
+* A failing subframe no longer reloads the whole app
+* Tray Show/Hide label stays correct when the window is closed to the tray
+* Settings, API keys and webhooks are written atomically with owner-only permissions
+
+### Changed
+* Electron 45.7, API rejects foreign Host headers on loopback, test files no longer shipped in packages
+
 ## 3.2.0
 
 ### Added
