@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { matchesFilters } = require('./filters');
 
 const DEFAULT_BACKOFF_MS = [0, 5000, 30000];
+const DEFAULT_TIMEOUT_MS = 10_000;
 
 function sign(secret, body) {
   return 'sha256=' + crypto.createHmac('sha256', secret).update(body).digest('hex');
@@ -19,10 +20,11 @@ function sign(secret, body) {
  * which is an accepted limitation for a single-user desktop app.
  */
 class WebhookDispatcher {
-  constructor({ webhookStore, fetchImpl = globalThis.fetch, backoffMs = DEFAULT_BACKOFF_MS }) {
+  constructor({ webhookStore, fetchImpl = globalThis.fetch, backoffMs = DEFAULT_BACKOFF_MS, timeoutMs = DEFAULT_TIMEOUT_MS }) {
     this._webhookStore = webhookStore;
     this._fetch = fetchImpl;
     this._backoffMs = backoffMs;
+    this._timeoutMs = timeoutMs;
     this._pendingTimers = new Set();
   }
 
@@ -51,15 +53,16 @@ class WebhookDispatcher {
 
   _deliver(webhook, event, attempt) {
     const body = JSON.stringify(event);
+    // Custom headers first: they must never be able to override the signature or content type.
     const headers = {
+      ...webhook.headers,
       'Content-Type': 'application/json',
       'X-YAWF-Signature': sign(webhook.secret, body),
       'X-YAWF-Event': event.event,
-      ...webhook.headers,
     };
 
     Promise.resolve()
-      .then(() => this._fetch(webhook.url, { method: 'POST', headers, body }))
+      .then(() => this._fetch(webhook.url, { method: 'POST', headers, body, signal: AbortSignal.timeout(this._timeoutMs) }))
       .then((res) => {
         if (res.ok) {
           this._webhookStore.recordDelivery(webhook.id, { status: 'delivered' });
