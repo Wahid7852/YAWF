@@ -2,6 +2,7 @@
 
 const { BrowserWindow } = require('electron');
 const path = require('node:path');
+const { windowBackground } = require('./theme');
 
 let win = null;
 
@@ -17,7 +18,7 @@ function createPhoneDialog(parent, i18n) {
     resizable: false,
     parent,
     modal: true,
-    backgroundColor: '#1e1e1e', // matches the pages' dark background: no white flash while loading
+    backgroundColor: windowBackground(),
     title: i18n.t('phoneDialog.title'),
     webPreferences: {
       preload: path.join(__dirname, 'phoneDialogPreload.js'),

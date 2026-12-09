@@ -1,0 +1,36 @@
+/* Shared by every dialog/utility window. Warm palette, follows the OS light/dark
+ * preference (same colours as offline.html). Keep window-background values in
+ * theme.js in sync with --bg here. */
+:root {
+  --bg: #f3ebe0;
+  --fg: #2b2118;
+  --muted: #8a7560;
+  --surface: #fbf6ee;
+  --line: #e2d6c4;
+  --line-strong: #cdbca4;
+  --accent: #a8431f;
+  --on-accent: #fbf6ee;
+  --ok-bg: #e6dcc6;
+  --off-bg: #e9e0d2;
+  --danger: #b03030;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #231c15;
+    --fg: #eadfce;
+    --muted: #9c8a74;
+    --surface: #2e251c;
+    --line: #3a2f24;
+    --line-strong: #52432f;
+    --accent: #e0905c;
+    --on-accent: #231c15;
+    --ok-bg: #3a2c1c;
+    --off-bg: #30271f;
+    --danger: #e07a6a;
+    color-scheme: dark;
+  }
+}
+body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: normal; letter-spacing: -0.01em; }
+input { accent-color: var(--accent); }

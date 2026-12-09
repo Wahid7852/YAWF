@@ -4,32 +4,33 @@
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
 <title data-i18n="apiDashboard.title">YAWF Automation API</title>
+<link rel="stylesheet" href="theme.css" />
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #1e1e1e; color: #e8e8e8; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: var(--bg); color: var(--fg); }
   h1 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
-  h2 { font-size: 12px; font-weight: 600; margin: 20px 0 8px; color: #25d366; text-transform: uppercase; letter-spacing: 0.03em; }
+  h2 { font-size: 12px; font-weight: 600; margin: 20px 0 8px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
   .row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
   .row label { font-size: 13px; }
-  .hint { display: block; font-size: 11px; color: #888; margin-top: 2px; }
+  .hint { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
   input[type="text"], input[type="number"], select {
-    background: #2a2a2a; color: #e8e8e8; border: 1px solid #444; border-radius: 4px; padding: 4px 6px; font-size: 12px;
+    background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 4px 6px; font-size: 12px;
   }
   button {
-    background: #2a2a2a; color: #e8e8e8; border: 1px solid #444; border-radius: 4px; padding: 4px 10px;
+    background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 4px 10px;
     font-size: 12px; cursor: pointer;
   }
-  button:hover { border-color: #25d366; }
-  button.danger:hover { border-color: #e05555; }
+  button:hover { border-color: var(--accent); }
+  button.danger:hover { border-color: var(--danger); }
   table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
-  th { text-align: left; color: #888; font-weight: 500; padding: 4px 8px 4px 0; border-bottom: 1px solid #333; }
-  td { padding: 5px 8px 5px 0; border-bottom: 1px solid #262626; vertical-align: top; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   td.mono { font-family: monospace; }
   .badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; }
-  .badge.on { background: #1f3d2b; color: #25d366; }
-  .badge.off { background: #3a2a2a; color: #999; }
-  .new-key-box { background: #16321f; border: 1px solid #25d366; border-radius: 4px; padding: 8px; margin-top: 8px; font-size: 12px; word-break: break-all; display: none; }
+  .badge.on { background: var(--ok-bg); color: var(--accent); }
+  .badge.off { background: var(--off-bg); color: var(--muted); }
+  .new-key-box { background: var(--ok-bg); border: 1px solid var(--accent); border-radius: 4px; padding: 8px; margin-top: 8px; font-size: 12px; word-break: break-all; display: none; }
   .create-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
-  .empty { font-size: 12px; color: #888; padding: 8px 0; }
+  .empty { font-size: 12px; color: var(--muted); padding: 8px 0; }
 </style>
 </head>
 <body>

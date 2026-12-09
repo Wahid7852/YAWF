@@ -16,7 +16,12 @@ async function init() {
   for (const key of NUMBER_FIELDS) {
     const el = document.getElementById(key);
     el.value = settings[key];
-    el.addEventListener('change', () => window.yawf.setSetting(key, Number(el.value)));
+    el.addEventListener('change', () => {
+      // clamp to the input's own min/max: empty or out-of-range text must not reach settings
+      const n = Math.min(Number(el.max), Math.max(Number(el.min), Math.round(Number(el.value)) || 0));
+      el.value = n;
+      window.yawf.setSetting(key, n);
+    });
   }
 }
 

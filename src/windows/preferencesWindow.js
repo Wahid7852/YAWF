@@ -2,6 +2,7 @@
 
 const { BrowserWindow } = require('electron');
 const path = require('node:path');
+const { windowBackground } = require('./theme');
 
 let win = null;
 
@@ -18,7 +19,7 @@ function createPreferencesWindow(parent, i18n) {
     minWidth: 400,
     minHeight: 320,
     parent,
-    backgroundColor: '#1e1e1e', // matches the pages' dark background: no white flash while loading
+    backgroundColor: windowBackground(),
     title: i18n.t('prefs.title'),
     webPreferences: {
       preload: path.join(__dirname, 'preferencesPreload.js'),

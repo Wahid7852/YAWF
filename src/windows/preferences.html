@@ -4,13 +4,14 @@
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
 <title data-i18n="prefs.title">YAWF Preferences</title>
+<link rel="stylesheet" href="theme.css" />
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: #1e1e1e; color: #e8e8e8; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: var(--bg); color: var(--fg); }
   h1 { font-size: 15px; font-weight: 600; margin: 0 0 16px; }
-  .row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #333; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .row label { font-size: 13px; }
-  .row .hint { display: block; font-size: 11px; color: #888; margin-top: 2px; }
-  input[type="number"] { width: 56px; background: #2a2a2a; color: #e8e8e8; border: 1px solid #444; border-radius: 4px; padding: 4px; }
+  .row .hint { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  input[type="number"] { width: 56px; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 4px; }
   input[type="checkbox"] { width: 16px; height: 16px; }
 </style>
 </head>
