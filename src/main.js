@@ -40,6 +40,13 @@ try {
   process.exit(1);
 }
 
+// Persistent log (<userData>/logs/main.log, rotated) + uncaught-error capture. An
+// installed app has no terminal, so without this a user's crash leaves nothing to read.
+const log = require('electron-log/main');
+log.initialize();
+log.errorHandler.startCatching({ showDialog: false });
+Object.assign(console, log.functions);
+
 // Windows: without this, notifications and the taskbar show "electron.app.YAWF" instead of YAWF.
 if (process.platform === 'win32') app.setAppUserModelId('io.github.wahid7852.YAWF');
 

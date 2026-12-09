@@ -21,6 +21,7 @@
     "dist:win": "electron-builder --win nsis portable --x64"
   },
   "dependencies": {
+    "electron-log": "^5.4.4",
     "express": "^5.2.1"
   },
   "devDependencies": {
