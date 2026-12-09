@@ -89,3 +89,12 @@ snap:
     - password-manager-service
 
 publish: null
+
+# Packaged-binary hardening (flipped at pack time by electron-builder, no extra dependency).
+# Off: ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect. On: refuse to load app code from outside app.asar.
+# Cookie encryption and file:// privileges are left at defaults on purpose (would risk existing sessions / local windows).
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
