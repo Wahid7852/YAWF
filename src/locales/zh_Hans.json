@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "方法",
   "apiDashboard.colPath": "路径",
   "apiDashboard.colKey": "密钥",
-  "apiDashboard.noActivity": "暂无请求"
+  "apiDashboard.noActivity": "暂无请求",
+  "ctx.cut": "剪切",
+  "ctx.copy": "复制",
+  "ctx.paste": "粘贴",
+  "ctx.selectAll": "全选",
+  "ctx.openLink": "打开链接",
+  "ctx.copyLink": "复制链接",
+  "ctx.addToDictionary": "添加到词典"
 }

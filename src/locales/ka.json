@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "მეთოდი",
   "apiDashboard.colPath": "გზა",
   "apiDashboard.colKey": "გასაღები",
-  "apiDashboard.noActivity": "მოთხოვნები ჯერ არ არის"
+  "apiDashboard.noActivity": "მოთხოვნები ჯერ არ არის",
+  "ctx.cut": "ამოჭრა",
+  "ctx.copy": "კოპირება",
+  "ctx.paste": "ჩასმა",
+  "ctx.selectAll": "ყველას მონიშვნა",
+  "ctx.openLink": "ბმულის გახსნა",
+  "ctx.copyLink": "ბმულის კოპირება",
+  "ctx.addToDictionary": "ლექსიკონში დამატება"
 }

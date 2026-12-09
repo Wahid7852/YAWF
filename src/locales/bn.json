@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "মেথড",
   "apiDashboard.colPath": "পাথ",
   "apiDashboard.colKey": "কী",
-  "apiDashboard.noActivity": "এখনও কোনো অনুরোধ নেই"
+  "apiDashboard.noActivity": "এখনও কোনো অনুরোধ নেই",
+  "ctx.cut": "কাট",
+  "ctx.copy": "কপি",
+  "ctx.paste": "পেস্ট",
+  "ctx.selectAll": "সব নির্বাচন",
+  "ctx.openLink": "লিঙ্ক খুলুন",
+  "ctx.copyLink": "লিঙ্ক কপি করুন",
+  "ctx.addToDictionary": "অভিধানে যোগ করুন"
 }

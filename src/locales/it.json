@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "Metodo",
   "apiDashboard.colPath": "Percorso",
   "apiDashboard.colKey": "Chiave",
-  "apiDashboard.noActivity": "Nessuna richiesta"
+  "apiDashboard.noActivity": "Nessuna richiesta",
+  "ctx.cut": "Taglia",
+  "ctx.copy": "Copia",
+  "ctx.paste": "Incolla",
+  "ctx.selectAll": "Seleziona tutto",
+  "ctx.openLink": "Apri link",
+  "ctx.copyLink": "Copia link",
+  "ctx.addToDictionary": "Aggiungi al dizionario"
 }

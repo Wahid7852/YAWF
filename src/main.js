@@ -9,6 +9,7 @@ const crypto = require('node:crypto');
 const { parseProfileArg, applyProfileUserDataPath } = require('./profile');
 const { Settings } = require('./settings');
 const { createTray } = require('./tray');
+const { attachContextMenu } = require('./contextMenu');
 const { createPreferencesWindow } = require('./windows/preferencesWindow');
 const { createPhoneDialog } = require('./windows/phoneDialog');
 const { createShortcutsWindow } = require('./windows/shortcutsWindow');
@@ -373,6 +374,7 @@ function createMainWindow() {
     saveWindowState(win);
   });
 
+  attachContextMenu(win, i18n.t, { Menu, shell, clipboard });
   win.webContents.setUserAgent(chromeUserAgent());
   win.webContents.setZoomFactor(settings.get('zoomFactor'));
   applySpellCheckerLanguage(win);

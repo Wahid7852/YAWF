@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "Metódus",
   "apiDashboard.colPath": "Útvonal",
   "apiDashboard.colKey": "Kulcs",
-  "apiDashboard.noActivity": "Még nincs kérés"
+  "apiDashboard.noActivity": "Még nincs kérés",
+  "ctx.cut": "Kivágás",
+  "ctx.copy": "Másolás",
+  "ctx.paste": "Beillesztés",
+  "ctx.selectAll": "Összes kijelölése",
+  "ctx.openLink": "Hivatkozás megnyitása",
+  "ctx.copyLink": "Hivatkozás másolása",
+  "ctx.addToDictionary": "Hozzáadás a szótárhoz"
 }

@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "Yöntem",
   "apiDashboard.colPath": "Yol",
   "apiDashboard.colKey": "Anahtar",
-  "apiDashboard.noActivity": "Henüz istek yok"
+  "apiDashboard.noActivity": "Henüz istek yok",
+  "ctx.cut": "Kes",
+  "ctx.copy": "Kopyala",
+  "ctx.paste": "Yapıştır",
+  "ctx.selectAll": "Tümünü seç",
+  "ctx.openLink": "Bağlantıyı aç",
+  "ctx.copyLink": "Bağlantıyı kopyala",
+  "ctx.addToDictionary": "Sözlüğe ekle"
 }

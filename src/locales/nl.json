@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "Methode",
   "apiDashboard.colPath": "Pad",
   "apiDashboard.colKey": "Sleutel",
-  "apiDashboard.noActivity": "Nog geen verzoeken"
+  "apiDashboard.noActivity": "Nog geen verzoeken",
+  "ctx.cut": "Knippen",
+  "ctx.copy": "Kopiëren",
+  "ctx.paste": "Plakken",
+  "ctx.selectAll": "Alles selecteren",
+  "ctx.openLink": "Link openen",
+  "ctx.copyLink": "Link kopiëren",
+  "ctx.addToDictionary": "Aan woordenboek toevoegen"
 }

@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "Método",
   "apiDashboard.colPath": "Ruta",
   "apiDashboard.colKey": "Clave",
-  "apiDashboard.noActivity": "Aún no hay solicitudes"
+  "apiDashboard.noActivity": "Aún no hay solicitudes",
+  "ctx.cut": "Cortar",
+  "ctx.copy": "Copiar",
+  "ctx.paste": "Pegar",
+  "ctx.selectAll": "Seleccionar todo",
+  "ctx.openLink": "Abrir enlace",
+  "ctx.copyLink": "Copiar enlace",
+  "ctx.addToDictionary": "Añadir al diccionario"
 }

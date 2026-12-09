@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "ක්‍රමය",
   "apiDashboard.colPath": "මාර්ගය",
   "apiDashboard.colKey": "යතුර",
-  "apiDashboard.noActivity": "තවමත් ඉල්ලීම් නැත"
+  "apiDashboard.noActivity": "තවමත් ඉල්ලීම් නැත",
+  "ctx.cut": "කපන්න",
+  "ctx.copy": "පිටපත් කරන්න",
+  "ctx.paste": "අලවන්න",
+  "ctx.selectAll": "සියල්ල තෝරන්න",
+  "ctx.openLink": "සබැඳිය විවෘත කරන්න",
+  "ctx.copyLink": "සබැඳිය පිටපත් කරන්න",
+  "ctx.addToDictionary": "ශබ්දකෝෂයට එක් කරන්න"
 }

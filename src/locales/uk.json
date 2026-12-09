@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "Метод",
   "apiDashboard.colPath": "Шлях",
   "apiDashboard.colKey": "Ключ",
-  "apiDashboard.noActivity": "Запитів поки немає"
+  "apiDashboard.noActivity": "Запитів поки немає",
+  "ctx.cut": "Вирізати",
+  "ctx.copy": "Копіювати",
+  "ctx.paste": "Вставити",
+  "ctx.selectAll": "Виділити все",
+  "ctx.openLink": "Відкрити посилання",
+  "ctx.copyLink": "Копіювати посилання",
+  "ctx.addToDictionary": "Додати до словника"
 }

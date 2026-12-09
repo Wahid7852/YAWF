@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "Metoda",
   "apiDashboard.colPath": "Ścieżka",
   "apiDashboard.colKey": "Klucz",
-  "apiDashboard.noActivity": "Brak żądań"
+  "apiDashboard.noActivity": "Brak żądań",
+  "ctx.cut": "Wytnij",
+  "ctx.copy": "Kopiuj",
+  "ctx.paste": "Wklej",
+  "ctx.selectAll": "Zaznacz wszystko",
+  "ctx.openLink": "Otwórz link",
+  "ctx.copyLink": "Kopiuj link",
+  "ctx.addToDictionary": "Dodaj do słownika"
 }

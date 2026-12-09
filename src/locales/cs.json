@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "Metoda",
   "apiDashboard.colPath": "Cesta",
   "apiDashboard.colKey": "Klíč",
-  "apiDashboard.noActivity": "Zatím žádné požadavky"
+  "apiDashboard.noActivity": "Zatím žádné požadavky",
+  "ctx.cut": "Vyjmout",
+  "ctx.copy": "Kopírovat",
+  "ctx.paste": "Vložit",
+  "ctx.selectAll": "Vybrat vše",
+  "ctx.openLink": "Otevřít odkaz",
+  "ctx.copyLink": "Kopírovat odkaz",
+  "ctx.addToDictionary": "Přidat do slovníku"
 }

@@ -93,5 +93,12 @@
   "apiDashboard.colMethod": "Methode",
   "apiDashboard.colPath": "Pfad",
   "apiDashboard.colKey": "Schlüssel",
-  "apiDashboard.noActivity": "Noch keine Anfragen"
+  "apiDashboard.noActivity": "Noch keine Anfragen",
+  "ctx.cut": "Ausschneiden",
+  "ctx.copy": "Kopieren",
+  "ctx.paste": "Einfügen",
+  "ctx.selectAll": "Alles auswählen",
+  "ctx.openLink": "Link öffnen",
+  "ctx.copyLink": "Link kopieren",
+  "ctx.addToDictionary": "Zum Wörterbuch hinzufügen"
 }
