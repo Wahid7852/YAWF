@@ -8,6 +8,7 @@ All notable changes to this project are documented here. This project adheres to
 ### Added
 * Main window remembers its size, position and maximized state
 * Dialogs use a warm light/dark theme that follows the OS
+* Automation API dashboard, tray and shortcut strings translated in all 16 languages
 * Alt+Up/Down chat navigation follows the selected chat and scrolls the list at its edge
 
 ### Fixed
