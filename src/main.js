@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage, Menu, desktopCapturer } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage, Menu, desktopCapturer, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -327,10 +327,26 @@ function applySpellCheckerLanguage(win) {
   session.setSpellCheckerLanguages([match || 'en-US']);
 }
 
+// Restores the last window bounds, but only if they still land on a connected
+// display (a saved position on an unplugged monitor would open off-screen).
+function restoredBounds() {
+  const st = settings.get('windowState');
+  if (!st || ![st.x, st.y, st.width, st.height].every(Number.isFinite)) return { width: 1200, height: 800 };
+  const onScreen = screen.getAllDisplays().some((d) => {
+    const a = d.workArea;
+    return st.x < a.x + a.width - 50 && st.x + st.width > a.x + 50 && st.y < a.y + a.height - 50 && st.y > a.y - 50;
+  });
+  return onScreen ? { x: st.x, y: st.y, width: st.width, height: st.height } : { width: st.width, height: st.height };
+}
+
+function saveWindowState(win) {
+  if (win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
+  settings.set('windowState', { ...win.getNormalBounds(), maximized: win.isMaximized() });
+}
+
 function createMainWindow() {
   const win = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    ...restoredBounds(),
     show: !settings.get('startMinimized'),
     icon: path.join(ICON_DIR, '256x256.png'),
     title: 'YAWF',
@@ -343,6 +359,18 @@ function createMainWindow() {
       // message delivery still comes over the WebSocket, unaffected by this.
       backgroundThrottling: true,
     },
+  });
+
+  if (settings.get('windowState')?.maximized) win.maximize();
+  let stateTimer = null;
+  const saveSoon = () => {
+    clearTimeout(stateTimer);
+    stateTimer = setTimeout(() => saveWindowState(win), 800);
+  };
+  for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) win.on(ev, saveSoon);
+  win.on('close', () => {
+    clearTimeout(stateTimer);
+    saveWindowState(win);
   });
 
   win.webContents.setUserAgent(chromeUserAgent());

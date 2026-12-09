@@ -11,6 +11,7 @@ const DEFAULTS = {
   autostart: false,
   idleReloadHours: 4,
   zoomFactor: 1.0,
+  windowState: null, // { x, y, width, height, maximized } of the main window
   apiEnabled: false,
   apiBridgeEnabled: false,
   apiPort: 7862,
@@ -49,7 +50,7 @@ class Settings {
 
   set(key, value) {
     if (!(key in DEFAULTS)) throw new Error(`unknown setting "${key}"`);
-    if (typeof value !== typeof DEFAULTS[key]) throw new Error(`setting "${key}" must be a ${typeof DEFAULTS[key]}`);
+    if (value !== null && DEFAULTS[key] !== null && typeof value !== typeof DEFAULTS[key]) throw new Error(`setting "${key}" must be a ${typeof DEFAULTS[key]}`);
     this._data[key] = value;
     this._save();
   }
