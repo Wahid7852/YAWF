@@ -6,6 +6,7 @@ const { EventEmitter } = require('node:events');
 
 const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
 const DEFAULT_BACKUPS = 3;
+const TAIL_BYTES = 1024 * 1024;
 
 /**
  * Append-only JSONL audit log at <userData>/api-audit.jsonl, one line per API
@@ -19,31 +20,37 @@ class AuditLog extends EventEmitter {
     this._file = path.join(userDataDir, 'api-audit.jsonl');
     this._maxBytes = maxBytes;
     this._maxBackups = maxBackups;
+    fs.mkdirSync(path.dirname(this._file), { recursive: true });
+    this._size = this._statSize();
+  }
+
+  _statSize() {
+    try {
+      return fs.statSync(this._file).size;
+    } catch {
+      return 0;
+    }
   }
 
   append(entry) {
     const record = { ts: new Date().toISOString(), ...entry };
-    fs.mkdirSync(path.dirname(this._file), { recursive: true });
     this._rotateIfNeeded();
-    fs.appendFileSync(this._file, JSON.stringify(record) + '\n');
+    const line = JSON.stringify(record) + '\n';
+    fs.appendFileSync(this._file, line);
+    this._size += Buffer.byteLength(line);
     this.emit('entry', record);
     return record;
   }
 
   _rotateIfNeeded() {
-    let size;
-    try {
-      size = fs.statSync(this._file).size;
-    } catch {
-      return; // file doesn't exist yet, nothing to rotate
-    }
-    if (size < this._maxBytes) return;
+    if (this._size < this._maxBytes) return;
     for (let i = this._maxBackups - 1; i >= 1; i--) {
       const src = `${this._file}.${i}.jsonl`;
       const dest = `${this._file}.${i + 1}.jsonl`;
       if (fs.existsSync(src)) fs.renameSync(src, dest);
     }
     fs.renameSync(this._file, `${this._file}.1.jsonl`);
+    this._size = 0;
     // Drop anything past the retention window instead of growing unbounded.
     const overflow = `${this._file}.${this._maxBackups + 1}.jsonl`;
     if (fs.existsSync(overflow)) fs.rmSync(overflow);
@@ -51,9 +58,21 @@ class AuditLog extends EventEmitter {
 
   /** Returns entries newest-first, optionally filtered to since a given ISO timestamp. */
   read({ since = null, limit = 100 } = {}) {
+    // Only the tail of the file: newest entries are last, and callers want a page of them.
+    // ponytail: 1MB window, so a huge `since` range is truncated to what fits.
     let raw;
     try {
-      raw = fs.readFileSync(this._file, 'utf8');
+      const fd = fs.openSync(this._file, 'r');
+      try {
+        const size = fs.fstatSync(fd).size;
+        const len = Math.min(size, TAIL_BYTES);
+        const buf = Buffer.alloc(len);
+        fs.readSync(fd, buf, 0, len, size - len);
+        raw = buf.toString('utf8');
+        if (size > len) raw = raw.slice(raw.indexOf('\n') + 1); // drop the partial first line
+      } finally {
+        fs.closeSync(fd);
+      }
     } catch {
       return [];
     }
