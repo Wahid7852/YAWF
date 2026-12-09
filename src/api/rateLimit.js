@@ -15,6 +15,7 @@ class RateLimiter {
   /** Returns { allowed, remaining, retryAfterMs }. Records the hit only if allowed. */
   check(key) {
     const now = Date.now();
+    if (this._hits.size > 1000) this._sweep(now);
     const cutoff = now - this._windowMs;
     const hits = (this._hits.get(key) || []).filter((t) => t > cutoff);
 
@@ -27,6 +28,13 @@ class RateLimiter {
     hits.push(now);
     this._hits.set(key, hits);
     return { allowed: true, remaining: this._limit - hits.length, retryAfterMs: 0 };
+  }
+
+  // Drops buckets whose newest hit is outside the window, so one-off IPs don't pile up forever.
+  _sweep(now) {
+    for (const [k, hits] of this._hits) {
+      if (hits.length === 0 || hits[hits.length - 1] <= now - this._windowMs) this._hits.delete(k);
+    }
   }
 
   reset(key) {

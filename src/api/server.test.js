@@ -161,3 +161,32 @@ test('stop() is idempotent and safe to call without a prior start()', async () =
   });
   await server.stop(); // never started
 });
+
+test('rotating invalid API keys does not dodge the rate limit', async () => {
+  const { server, baseUrl } = await startTestServer({ apiRateLimitPerMin: 3 });
+  try {
+    const statuses = [];
+    for (let i = 0; i < 6; i++) {
+      const res = await fetch(`${baseUrl}/api/v1/keys`, { headers: { 'X-API-Key': `bad-${i}` } });
+      statuses.push(res.status);
+    }
+    assert.deepEqual(statuses, [401, 401, 401, 429, 429, 429]);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('malformed JSON body returns 400, not 500', async () => {
+  const { server, apiKeyStore, baseUrl } = await startTestServer();
+  try {
+    const { rawKey } = apiKeyStore.create({ name: 'admin', role: 'admin' });
+    const res = await fetch(`${baseUrl}/api/v1/webhooks`, {
+      method: 'POST',
+      headers: { 'X-API-Key': rawKey, 'Content-Type': 'application/json' },
+      body: '{bad',
+    });
+    assert.equal(res.status, 400);
+  } finally {
+    await server.stop();
+  }
+});

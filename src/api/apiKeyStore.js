@@ -100,8 +100,8 @@ class ApiKeyStore {
     return true;
   }
 
-  /** Looks up a presented raw key via constant-time hash comparison. Updates usage stats on success. */
-  verify(rawKey) {
+  /** Constant-time lookup of an active, unexpired key. No side effects. Returns the stored record or null. */
+  _find(rawKey) {
     if (!rawKey) return null;
     const presentedHash = Buffer.from(hashKey(rawKey), 'hex');
     let match = null;
@@ -113,9 +113,20 @@ class ApiKeyStore {
         // means - iterate the whole list every call so lookup time doesn't leak position.
       }
     }
-    if (!match) return null;
-    if (!match.isActive) return null;
+    if (!match || !match.isActive) return null;
     if (match.expiresAt && new Date(match.expiresAt).getTime() < Date.now()) return null;
+    return match;
+  }
+
+  /** Id of the key if valid, else null. Doesn't touch usage stats (safe for rate-limit bucketing). */
+  idOf(rawKey) {
+    return this._find(rawKey)?.id ?? null;
+  }
+
+  /** Verifies a presented raw key. Updates usage stats on success. */
+  verify(rawKey) {
+    const match = this._find(rawKey);
+    if (!match) return null;
     match.lastUsedAt = new Date().toISOString();
     match.usageCount += 1;
     this._save();
