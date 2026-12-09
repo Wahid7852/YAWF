@@ -613,7 +613,9 @@ function registerIpc() {
   // click via sendInputEvent, rather than trying to click from page JS.
   onTrusted('simulate-click', (_e, { x, y } = {}) => {
     if (!mainWindow || !Number.isFinite(x) || !Number.isFinite(y)) return;
-    const point = { x: Math.round(x), y: Math.round(y) };
+    // x/y are CSS px from getBoundingClientRect; sendInputEvent wants DIP, which differ by the page zoom.
+    const zoom = mainWindow.webContents.getZoomFactor();
+    const point = { x: Math.round(x * zoom), y: Math.round(y * zoom) };
     mainWindow.webContents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, ...point });
     mainWindow.webContents.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, ...point });
   });
