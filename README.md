@@ -1,157 +1,151 @@
+<div align="center">
+
 # YAWF
 
-**Y**et **A**nother **W**hatsApp **F**ork, an unofficial WhatsApp desktop client for
-Linux and Windows, built on Electron. Originally a C++/gtkmm/WebKitGTK app (a fork of
-[xeco23/WasIstLos](https://github.com/xeco23/WasIstLos)), rewritten from scratch
-starting at version 3.0.0.
+**Yet Another WhatsApp Fork**
 
-[![Action Status](https://github.com/Wahid7852/YAWF/workflows/Build/badge.svg)](https://github.com/Wahid7852/YAWF/actions/workflows/build.yml)
-[![Action Status](https://github.com/Wahid7852/YAWF/workflows/Release/badge.svg)](https://github.com/Wahid7852/YAWF/actions/workflows/release.yml)
+An unofficial WhatsApp desktop client for Linux and Windows, built to outlive the page it wraps.
 
-## Screenshots
+[![Build](https://github.com/Wahid7852/YAWF/actions/workflows/build.yml/badge.svg)](https://github.com/Wahid7852/YAWF/actions/workflows/build.yml)
+[![Release](https://github.com/Wahid7852/YAWF/actions/workflows/release.yml/badge.svg)](https://github.com/Wahid7852/YAWF/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/Wahid7852/YAWF)](https://github.com/Wahid7852/YAWF/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey)
 
-<p>
-  <img src="screenshots/login.png" alt="WhatsApp Web login screen inside YAWF" width="420" />
-  <img src="screenshots/preferences.png" alt="YAWF Preferences window" width="420" />
-</p>
-<p>
-  <img src="screenshots/resource-monitor.png" alt="Live per-process CPU/RAM resource monitor" width="420" />
-  <img src="screenshots/api-dashboard.png" alt="Automation API dashboard: keys, webhooks, activity" width="420" />
-</p>
-<p>
-  <img src="screenshots/shortcuts.png" alt="Keyboard shortcuts reference window" width="420" />
-  <img src="screenshots/phone-dialog.png" alt="Open a chat by phone number dialog" width="420" />
-</p>
+[Install](#install) · [Features](#features) · [Shortcuts](#keyboard-shortcuts) · [Automation API](docs/automation-api.md) · [Contributing](CONTRIBUTING.md)
 
-## About
+<img src="screenshots/login.png" alt="YAWF showing the WhatsApp Web login screen" width="760" />
 
-YAWF wraps WhatsApp Web in a dedicated window and adds the desktop integration
-and reliability work a browser tab doesn't do for you: it recovers on its own
-when WhatsApp Web crashes or hangs, keeps memory in check over long sessions,
-and adds the productivity features power users actually ask for, clipboard
-image paste, screenshot straight into a chat, markdown formatting shortcuts,
-multiple accounts at once.
+</div>
 
-## Features
+## Why YAWF
 
-**Desktop integration**
-- Tray icon with unread count, system notifications, autostart
-- Multiple accounts via `--profile <name>`, isolated session per profile
-- Zoom, fullscreen, spellcheck (native Chromium)
-- Open a chat directly by phone number, in-app dialog or `whatsapp:` deep link
-- CLI remote control: `yawf --show / --hide / --refresh / --quit`
-- Custom CSS at `~/.config/yawf/user.css` (Linux) or `%APPDATA%\yawf\user.css` (Windows)
-- UI in 16 languages (matches the OS locale automatically), see `src/locales/`
+WhatsApp Web crashes, hangs and leaks memory regardless of the shell around it. Most wrappers are a webview and a tray icon. YAWF treats the page as the part that fails and builds the app around that.
 
-**Reliability**
-- Auto-recovery: reloads itself on renderer crashes and on WhatsApp Web's own
-  in-page "something went wrong" screen, with backoff so it never loops
-- Idle heap reset: reloads after 4h of no input to reclaim JS heap (configurable)
-- V8 memory capped at 40% of physical RAM instead of left unbounded
-- Built-in resource monitor (`Ctrl+Shift+R`): live CPU/RAM per process, no
-  guessing what the app is actually costing you
+- **Recovers on its own.** Reloads after renderer crashes and WhatsApp's own "something went wrong" screen, with backoff so it never loops.
+- **Stays lean.** Idle heap reset after 4h, V8 capped at 40% of physical RAM, live resource monitor built in.
+- **Built for power users.** Markdown shortcuts, image paste, screenshot straight into a chat, multiple isolated accounts, a local automation API.
 
-**Power-user shortcuts**
-
-| Shortcut | Action |
-|---|---|
-| `Ctrl+B` / `Ctrl+I` | Wrap selection in `*bold*` / `_italic_` |
-| `Ctrl+Shift+X` / `Ctrl+Shift+M` | Wrap in `~strikethrough~` / ` ```monospace``` ` |
-| `Ctrl+Shift+N` | Clear formatting from selection |
-| `Ctrl+Shift+V` | Force an image-only paste from the clipboard |
-| `Ctrl+Shift+S` | Capture a screen region straight into the chat |
-| `Ctrl+Shift+P` | Open a chat by phone number |
-| `Alt+↑` / `Alt+↓` | Previous / next chat |
-| `Ctrl+F` | Search chats |
-| `Ctrl+Shift+F` | Search within the open chat |
-| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
-| `F11` | Toggle fullscreen |
-| `Ctrl+/` | Shortcut list, in-app |
-
-`Ctrl+Enter` to send instead of plain `Enter` is opt-in via Preferences.
+Originally a C++/gtkmm/WebKitGTK app forked from [xeco23/WasIstLos](https://github.com/xeco23/WasIstLos). Rewritten from scratch on Electron as of 3.0.0.
 
 ## Install
 
 ### Windows
 
-Download from the [Releases](https://github.com/Wahid7852/YAWF/releases) page:
+Grab one from [Releases](https://github.com/Wahid7852/YAWF/releases/latest):
 
-- `YAWF-Setup-<version>.exe`: installer, per-user, no admin needed
-- `YAWF-<version>-portable.exe`: single file, no install
+| File | What it is |
+|---|---|
+| `YAWF-Setup-<version>.exe` | Per-user installer, no admin needed |
+| `YAWF-<version>-portable.exe` | Single file, no install |
 
-The builds aren't code-signed yet, so SmartScreen will say "Windows protected
-your PC" on first run. Click **More info**, then **Run anyway**. Screenshot-to-chat
-(`Ctrl+Shift+S`) opens the Windows Snipping Tool, calls and screen share use
-the stock WhatsApp Web ones.
+Builds aren't code-signed yet. SmartScreen will warn on first run: **More info**, then **Run anyway**.
 
 ### Linux
 
-Grab a `.deb`, `.AppImage`, `.rpm`, or `.pacman` from the
-[Releases](https://github.com/Wahid7852/YAWF/releases) page, or:
+| Format | How |
+|---|---|
+| `.deb` `.rpm` `.AppImage` | Download from [Releases](https://github.com/Wahid7852/YAWF/releases/latest) |
+| Arch (`.pacman`) | `sudo pacman -U yawf-*.pacman` |
+| Arch (from source) | `makepkg -si` in [`packaging/aur`](packaging/aur) (AUR package not published yet) |
+| Snap, Flatpak | Not published yet |
 
-- **Arch**: `sudo pacman -U yawf-*.pacman`. The AUR package (`yawf-bin`)
-  isn't published yet, its PKGBUILD lives in [`packaging/aur`](packaging/aur)
-  if you'd rather `makepkg -si` it yourself
-- **Snap**, **Flatpak**: not published yet
+### From source
 
-## Development
-
-```
+```sh
+git clone https://github.com/Wahid7852/YAWF.git
+cd YAWF
 npm install
 npm start
 ```
 
-`npm run dist:linux` builds `.deb`/`.AppImage`/`.rpm`/`.pacman` and
-`npm run dist:win` builds the NSIS installer and portable exe, both via
-electron-builder (`electron-builder.yml`). `dist:win` also works from Linux
-(needs `wine`). Snap isn't in that list, it needs
-the same CI-only `snapcore/action-build` wrapper as everything else does for
-snap, plain electron-builder doesn't build it reliably here.
+## Features
 
-## Why this is different
+### Desktop integration
 
-Most "WhatsApp wrapper" projects, [elecwhat](https://github.com/piec/elecwhat)
-included, are a webview and a tray icon. This one treats the browser tab as
-the thing that fails, not the app around it. WhatsApp Web crashes, hangs, and
-leaks memory on its own, regardless of what shell it runs in. Crash
-auto-recovery, idle heap reset, forced image paste, screenshot-to-chat,
-multi-profile sessions all exist because the wrapper has to outlive the page
-it wraps, not because a browser tab was missing a couple of shortcuts.
+- Tray icon with unread count, system notifications, autostart
+- Multiple accounts: `yawf --profile <name>`, one isolated session per profile
+- Open a chat by phone number (dialog or `whatsapp:` deep link)
+- CLI remote control: `yawf --show | --hide | --refresh | --quit`
+- Custom CSS: `~/.config/yawf/user.css` (Linux), `%APPDATA%\yawf\user.css` (Windows)
+- 16 UI languages, follows the OS locale
+- Zoom, fullscreen, native Chromium spellcheck
 
-The resource monitor is the clearest example of the difference in approach.
-Nobody ships a window that tells you what your own app is costing you in CPU
-and RAM, most Electron apps would rather you didn't look too closely. This one
-hands you the numbers, unprompted, updated every two seconds. Running
-Chromium instead of the old WebKitGTK build costs more memory, that's just
-true, so you get to see exactly how much instead of taking it on faith.
+### Reliability
 
-## vs elecwhat, measured
+- Auto-recovery on renderer crash and in-page error screens
+- Idle heap reset (default 4h, configurable)
+- V8 heap limit at 40% of physical RAM
+- Resource monitor (`Ctrl+Shift+R`): live per-process CPU and RAM
 
-Both are Electron apps, so a resource comparison actually says something
-about engineering choices instead of just "Chromium vs WebKitGTK." Measured
-on this machine (16GB RAM), both freshly launched, both sitting idle at their
-login screen, summing RSS across every process each app spawned:
+### Automation API
+
+Local HTTP API with API keys, webhooks and an audit log. See [`docs/automation-api.md`](docs/automation-api.md).
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+B` / `Ctrl+I` | Wrap selection in `*bold*` / `_italic_` |
+| `Ctrl+Shift+X` / `Ctrl+Shift+M` | Wrap in `~strikethrough~` / monospace |
+| `Ctrl+Shift+N` | Clear formatting from selection |
+| `Ctrl+Shift+V` | Force image-only paste from clipboard |
+| `Ctrl+Shift+S` | Capture a screen region into the chat |
+| `Ctrl+Shift+P` | Open a chat by phone number |
+| `Alt+↑` / `Alt+↓` | Previous / next chat |
+| `Ctrl+F` | Search chats |
+| `Ctrl+Shift+F` | Search within the open chat |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
+| `F11` | Fullscreen |
+| `Ctrl+/` | Shortcut list |
+
+`Ctrl+Enter` to send (instead of `Enter`) is opt-in under Preferences.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/preferences.png" alt="Preferences window" height="300" /><br /><sub>Preferences</sub></td>
+    <td align="center"><img src="screenshots/shortcuts.png" alt="Keyboard shortcuts window" height="300" /><br /><sub>Shortcuts</sub></td>
+    <td align="center"><img src="screenshots/phone-dialog.png" alt="Open chat by phone number dialog" height="300" /><br /><sub>Open by number</sub></td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">
+      <img src="screenshots/resource-monitor.png" alt="Live resource monitor" height="300" />
+      <img src="screenshots/api-dashboard.png" alt="Automation API dashboard" height="300" />
+      <br /><sub>Resource monitor · Automation API dashboard</sub>
+    </td>
+  </tr>
+</table>
+
+## Compared to elecwhat
+
+Both are Electron, so the numbers compare engineering choices, not engines. Fresh launch, idle at the login screen, RSS summed across all processes, measured on a 16 GB machine:
 
 | | RSS | CPU |
 |---|---|---|
-| YAWF (fresh, ~45s uptime) | ~780 MB | settles to near-idle |
-| elecwhat (fresh, ~90s uptime) | ~1785 MB | pinned at 85-92%, continuously |
+| YAWF (~45s uptime) | ~780 MB | settles to near-idle |
+| [elecwhat](https://github.com/piec/elecwhat) (~90s uptime) | ~1785 MB | pinned at 85-92% |
 
 ## Known gaps
 
-- Windows builds are cross-built and CI-tested (lint, unit tests) but haven't
-  been through a full manual pass on a real Windows machine yet: calls, tray,
-  notifications and screenshot-to-chat are the things to check
+- Windows builds are cross-built and CI-tested, but haven't had a full manual pass on real hardware (calls, tray, notifications, screenshot-to-chat)
 - No macOS build
-- `.rpm` build is untested locally (no `rpmbuild` available in dev), uses the
-  same pipeline as the verified `.deb`/`.pacman` builds
-- Translations (16 languages, see `src/locales/`) are AI-translated and
-  haven't had a native-speaker review pass yet
-- Flatpak and Launchpad PPA distribution are manual/unpublished for now
+- `.rpm` untested locally (no `rpmbuild` in dev), same pipeline as the verified `.deb` and `.pacman`
+- The 16 translations are AI-generated, no native-speaker review yet
+- Flatpak and PPA are unpublished
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the fuller list of what's been
-verified and how.
+What has and hasn't been verified, and how, is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Building
+
+```sh
+npm run dist:linux   # .deb .AppImage .rpm .pacman
+npm run dist:win     # NSIS installer + portable (needs wine on Linux)
+```
+
+Both go through electron-builder (`electron-builder.yml`). Snap needs the CI-only `snapcore/action-build` wrapper. Release process: [`RELEASING.md`](RELEASING.md).
 
 ## License
 
-GPL-3.0, see [`LICENSE`](LICENSE).
+GPL-3.0, see [`LICENSE`](LICENSE). Not affiliated with WhatsApp or Meta.
