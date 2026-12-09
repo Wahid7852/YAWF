@@ -391,8 +391,15 @@ function createMainWindow() {
     return { action: 'deny' };
   });
 
-  win.webContents.session.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(['notifications', 'media', 'clipboard-sanitized-write'].includes(permission));
+  // Grant only to WhatsApp Web itself: a cross-origin iframe inside the page must not
+  // inherit the microphone/notification grants.
+  const ALLOWED_PERMISSIONS = ['notifications', 'media', 'clipboard-sanitized-write'];
+  const fromWhatsApp = (url) => typeof url === 'string' && url.startsWith(`${WHATSAPP_URL}/`);
+  win.webContents.session.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    callback(ALLOWED_PERMISSIONS.includes(permission) && fromWhatsApp(details?.requestingUrl));
+  });
+  win.webContents.session.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
+    return ALLOWED_PERMISSIONS.includes(permission) && fromWhatsApp(`${requestingOrigin}/`);
   });
 
   // Screen share in calls: Electron rejects getDisplayMedia without a handler.
@@ -630,13 +637,23 @@ function registerIpc() {
   onTrusted('open-api-dashboard', openApiDashboard);
   onTrusted('open-preferences', openPreferencesWindow);
   handleTrusted('metrics:get', () => app.getAppMetrics());
-  handleTrusted('phone-dialog:submit', (_e, phone) => {
-    if (!mainWindow) return;
+  handleTrusted('phone-dialog:submit', (_e, rawPhone) => {
+    const phone = String(rawPhone ?? '').replace(/[^\d+]/g, '');
+    if (!mainWindow || !phone) return;
     openPhoneChat(mainWindow, phone);
     mainWindow.show();
     mainWindow.focus();
   });
 }
+
+// Belt and braces for every web contents we ever create: no <webview>, and only the main
+// window may navigate (our dialogs are fixed local pages, they never need to).
+app.on('web-contents-created', (_e, contents) => {
+  contents.on('will-attach-webview', (e) => e.preventDefault());
+  contents.on('will-navigate', (e) => {
+    if (!mainWindow || contents.id !== mainWindow.webContents.id) e.preventDefault();
+  });
+});
 
 app.on('second-instance', (_e, argv) => {
   if (handleRemoteCommand(argv)) return;
