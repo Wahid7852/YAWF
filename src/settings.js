@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { writeJsonAtomic } = require('./jsonFile');
 
 const DEFAULTS = {
   ctrlEnterToSend: false,
@@ -35,8 +36,7 @@ class Settings {
   }
 
   _save() {
-    fs.mkdirSync(path.dirname(this._file), { recursive: true });
-    fs.writeFileSync(this._file, JSON.stringify(this._data, null, 2));
+    writeJsonAtomic(this._file, this._data);
   }
 
   get(key) {
@@ -48,6 +48,8 @@ class Settings {
   }
 
   set(key, value) {
+    if (!(key in DEFAULTS)) throw new Error(`unknown setting "${key}"`);
+    if (typeof value !== typeof DEFAULTS[key]) throw new Error(`setting "${key}" must be a ${typeof DEFAULTS[key]}`);
     this._data[key] = value;
     this._save();
   }

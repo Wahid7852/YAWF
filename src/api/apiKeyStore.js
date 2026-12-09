@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { writeJsonAtomic, debounce } = require('../jsonFile');
 
 const ROLES = ['viewer', 'operator', 'admin'];
 const KEY_PREFIX = 'yawf_k1_';
@@ -20,6 +21,7 @@ class ApiKeyStore {
   constructor(userDataDir) {
     this._file = path.join(userDataDir, 'api-keys.json');
     this._data = this._load();
+    this._saveSoon = debounce(() => this._save(), 2000);
   }
 
   _load() {
@@ -33,8 +35,7 @@ class ApiKeyStore {
   }
 
   _save() {
-    fs.mkdirSync(path.dirname(this._file), { recursive: true });
-    fs.writeFileSync(this._file, JSON.stringify(this._data, null, 2));
+    writeJsonAtomic(this._file, this._data);
   }
 
   list() {
@@ -129,7 +130,7 @@ class ApiKeyStore {
     if (!match) return null;
     match.lastUsedAt = new Date().toISOString();
     match.usageCount += 1;
-    this._save();
+    this._saveSoon(); // usage stats only: not worth a disk write per request
     const { keyHash: _keyHash, ...rest } = match;
     return { ...rest };
   }

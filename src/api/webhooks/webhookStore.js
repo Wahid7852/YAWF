@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { writeJsonAtomic, debounce } = require('../../jsonFile');
 
 const RETRY_COUNT_MIN = 0;
 const RETRY_COUNT_MAX = 5;
@@ -12,6 +13,7 @@ class WebhookStore {
   constructor(userDataDir) {
     this._file = path.join(userDataDir, 'webhooks.json');
     this._data = this._load();
+    this._saveSoon = debounce(() => this._save(), 2000);
   }
 
   _load() {
@@ -25,8 +27,7 @@ class WebhookStore {
   }
 
   _save() {
-    fs.mkdirSync(path.dirname(this._file), { recursive: true });
-    fs.writeFileSync(this._file, JSON.stringify(this._data, null, 2));
+    writeJsonAtomic(this._file, this._data);
   }
 
   list() {
@@ -89,7 +90,7 @@ class WebhookStore {
     if (!record) return;
     record.lastTriggeredAt = new Date().toISOString();
     record.lastStatus = status;
-    this._save();
+    this._saveSoon();
   }
 
   /** Active webhooks subscribed to a given event type (or '*'). */
