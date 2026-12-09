@@ -58,6 +58,12 @@ npm start
 - 16 UI languages, follows the OS locale
 - Zoom, fullscreen, native Chromium spellcheck
 
+### Privacy
+
+- App lock: passphrase overlay on launch, on idle, on hide/minimize, or on `Ctrl+L`. Wrong guesses are throttled
+- Blur mode: chat names, previews, avatars and messages blur until hovered
+- Optional blur of the whole window while it is not focused
+
 ### Reliability
 
 - Auto-recovery on renderer crash and in-page error screens
@@ -84,6 +90,7 @@ Local HTTP API with API keys, webhooks and an audit log. See [`docs/automation-a
 | `Ctrl+Shift+F` | Search within the open chat |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `F11` | Fullscreen |
+| `Ctrl+L` | Lock the app (after setting a passphrase in Preferences) |
 | `Ctrl+/` | Shortcut list |
 
 `Ctrl+Enter` to send (instead of `Enter`) is opt-in under Preferences.

@@ -40,6 +40,8 @@ function createTray({
   isApiEnabled,
   onToggleApi,
   onQuit,
+  onLock,
+  isLockAvailable,
   isWindowVisible,
 }) {
   const tray = new Tray(cachedIcon(iconDir, false));
@@ -59,6 +61,7 @@ function createTray({
       { type: 'separator' },
       { label: t('tray.apiEnabled'), type: 'checkbox', checked: isApiEnabled(), click: onToggleApi },
       { label: t('tray.apiDashboard'), click: onApiDashboard },
+      ...(isLockAvailable() ? [{ label: t('tray.lock'), click: onLock }] : []),
       { type: 'separator' },
       { label: t('tray.quit'), click: onQuit },
     ]);

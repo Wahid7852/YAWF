@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+<title>YAWF</title>
+<link rel="stylesheet" href="theme.css" />
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; justify-content: center; padding: 0 12vw; box-sizing: border-box; }
+  h1 { font-size: 40px; margin: 0 0 14px; }
+  p { margin: 0 0 18px; max-width: 30em; color: var(--muted); font: 15px/1.5 Georgia, 'Times New Roman', serif; }
+  form { display: flex; gap: 8px; max-width: 26em; }
+  input { flex: 1; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 10px; font-size: 15px; }
+  button { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 4px; padding: 0 18px; font-weight: 600; cursor: pointer; }
+  small { display: block; margin-top: 12px; min-height: 1.4em; color: var(--danger); font: 13px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+  <h1 data-i18n="lock.title">locked.</h1>
+  <p data-i18n="lock.hint">yawf is waiting for your passphrase. messages keep arriving, nothing is shown.</p>
+  <form id="form">
+    <input type="password" id="pass" autofocus autocomplete="off" data-i18n-placeholder="lock.placeholder" placeholder="passphrase" />
+    <button type="submit" data-i18n="lock.button">unlock</button>
+  </form>
+  <small id="msg"></small>
+  <script src="i18n-apply.js"></script>
+  <script src="lock-renderer.js"></script>
+</body>
+</html>

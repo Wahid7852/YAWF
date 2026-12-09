@@ -13,6 +13,11 @@
   .row .hint { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
   input[type="number"] { width: 56px; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 4px; }
   input[type="checkbox"] { width: 16px; height: 16px; }
+  .row.stack { flex-direction: column; align-items: stretch; gap: 8px; }
+  .inline { display: flex; gap: 6px; flex-wrap: wrap; }
+  input[type="password"] { flex: 1; min-width: 140px; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 5px; }
+  button { background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 5px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -68,6 +73,49 @@
       <span class="hint" data-i18n="prefs.apiBridgeEnabled.hint">Lets the API read session/QR status. Reloads WhatsApp Web when toggled.</span>
     </label>
     <input type="checkbox" id="apiBridgeEnabled" />
+  </div>
+
+  <div class="row">
+    <label for="privacyBlur">
+      <span data-i18n="prefs.privacyBlur.label">Blur chats until hovered</span>
+      <span class="hint" data-i18n="prefs.privacyBlur.hint">Chat names, previews, avatars and messages stay blurred until the pointer is over them</span>
+    </label>
+    <input type="checkbox" id="privacyBlur" />
+  </div>
+
+  <div class="row">
+    <label for="privacyBlurOnFocusLoss">
+      <span data-i18n="prefs.privacyBlurOnFocusLoss.label">Blur the window when it loses focus</span>
+      <span class="hint" data-i18n="prefs.privacyBlurOnFocusLoss.hint">Everything is blurred while another window is in front</span>
+    </label>
+    <input type="checkbox" id="privacyBlurOnFocusLoss" />
+  </div>
+
+  <div class="row">
+    <label for="appLockIdleMinutes">
+      <span data-i18n="prefs.lockIdle.label">Lock after idle (minutes)</span>
+      <span class="hint" data-i18n="prefs.lockIdle.hint">0 disables it. Needs a passphrase below.</span>
+    </label>
+    <input type="number" id="appLockIdleMinutes" min="0" max="240" />
+  </div>
+
+  <div class="row">
+    <label for="lockOnHide" data-i18n="prefs.lockOnHide">Lock when hidden to tray or minimized</label>
+    <input type="checkbox" id="lockOnHide" />
+  </div>
+
+  <div class="row stack">
+    <label>
+      <span data-i18n="prefs.lockPass.label">App lock passphrase</span>
+      <span class="hint" data-i18n="prefs.lockPass.hint">Ctrl+L locks now. A guard against walk-away snooping, not disk encryption.</span>
+    </label>
+    <div class="inline">
+      <input type="password" id="lockCurrent" autocomplete="off" data-i18n-placeholder="prefs.lockCurrent" placeholder="current passphrase" />
+      <input type="password" id="lockNext" autocomplete="off" data-i18n-placeholder="prefs.lockNext" placeholder="new passphrase (4+ characters)" />
+      <button id="lockSet" data-i18n="prefs.lockSet">Set</button>
+      <button id="lockRemove" data-i18n="prefs.lockRemove">Remove</button>
+    </div>
+    <span class="hint" id="lockMsg"></span>
   </div>
 
   <script src="i18n-apply.js"></script>

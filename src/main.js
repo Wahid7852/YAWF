@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage, Menu, desktopCapturer, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage, Menu, desktopCapturer, screen, WebContentsView } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -8,6 +8,8 @@ const crypto = require('node:crypto');
 
 const { parseProfileArg, applyProfileUserDataPath } = require('./profile');
 const { Settings } = require('./settings');
+const { hashPassphrase, verifyPassphrase, AttemptThrottle } = require('./appLock');
+const { windowBackground } = require('./windows/theme');
 const { createTray } = require('./tray');
 const { attachContextMenu } = require('./contextMenu');
 const { createPreferencesWindow } = require('./windows/preferencesWindow');
@@ -140,6 +142,8 @@ let reloadBackoffMs = 2000;
 let idleCheckInterval = null;
 let lastActivity = Date.now();
 let pendingDeepLinkPhone = null;
+let lockView = null; // WebContentsView overlay while the app is locked
+const lockThrottle = new AttemptThrottle();
 
 let apiKeyStore = null;
 let auditLog = null;
@@ -426,6 +430,8 @@ function createMainWindow() {
       win.hide();
     }
   });
+  for (const ev of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) win.on(ev, fitLockView);
+  for (const ev of ['hide', 'minimize']) win.on(ev, () => settings.get('lockOnHide') && lockApp());
   // Keep the tray's Show/Hide label honest however the window got shown or hidden.
   for (const ev of ['show', 'hide']) win.on(ev, () => tray?.rebuildMenu());
 
@@ -468,23 +474,68 @@ function toggleWindow() {
   tray?.rebuildMenu();
 }
 
+// What renderers may see: never the passphrase hash.
+function publicSettings() {
+  const { appLock, ...rest } = settings.getAll();
+  return { ...rest, appLockSet: !!appLock };
+}
+
 function broadcastSettings() {
-  mainWindow?.webContents.send('settings:changed', settings.getAll());
+  mainWindow?.webContents.send('settings:changed', publicSettings());
+}
+
+// --- app lock: an overlay view the page cannot reach or remove ---
+function fitLockView() {
+  if (!lockView || !mainWindow || mainWindow.isDestroyed()) return;
+  const { width, height } = mainWindow.getContentBounds();
+  lockView.setBounds({ x: 0, y: 0, width, height });
+}
+
+function lockApp() {
+  if (lockView || !settings.get('appLock') || !mainWindow || mainWindow.isDestroyed()) return;
+  lockView = new WebContentsView({
+    webPreferences: { preload: path.join(__dirname, 'windows', 'lockPreload.js'), contextIsolation: true, sandbox: true },
+  });
+  lockView.setBackgroundColor(windowBackground());
+  trustedWebContentsIds.add(lockView.webContents.id);
+  mainWindow.contentView.addChildView(lockView);
+  fitLockView();
+  lockView.webContents.loadFile(path.join(__dirname, 'windows', 'lock.html'));
+  lockView.webContents.focus();
+  // Dialogs (prefs, API dashboard...) must not stay reachable behind the overlay.
+  for (const w of BrowserWindow.getAllWindows()) if (w !== mainWindow) w.close();
+  tray?.rebuildMenu();
+}
+
+function unlockApp() {
+  if (!lockView) return;
+  const view = lockView;
+  lockView = null;
+  trustedWebContentsIds.delete(view.webContents.id);
+  mainWindow?.contentView.removeChildView(view);
+  view.webContents.close();
+  mainWindow?.webContents.focus();
+  tray?.rebuildMenu();
 }
 
 function openPreferencesWindow() {
+  if (lockView) return null;
   return trustWindow(createPreferencesWindow(mainWindow, i18n));
 }
 function openPhoneDialog() {
+  if (lockView) return null;
   return trustWindow(createPhoneDialog(mainWindow, i18n));
 }
 function openShortcutsWindow() {
+  if (lockView) return null;
   return trustWindow(createShortcutsWindow(mainWindow, i18n));
 }
 function openResourceMonitor() {
+  if (lockView) return null;
   return trustWindow(createResourceMonitor(mainWindow, i18n));
 }
 function openApiDashboard() {
+  if (lockView) return null;
   return trustWindow(createApiDashboard(mainWindow, i18n));
 }
 
@@ -529,8 +580,10 @@ async function startApiServerIfEnabled() {
 
 function registerIpc() {
   handleTrusted('i18n:get-dict', () => i18n.dict);
-  handleTrusted('settings:get-all', () => settings.getAll());
+  handleTrusted('settings:get-all', () => publicSettings());
   handleTrusted('settings:set', (_e, key, value) => {
+    // The passphrase hash only changes through lock:set / lock:remove, which check the old passphrase.
+    if (key === 'appLock') throw new Error('appLock is not settable here');
     settings.set(key, value);
     if (key === 'autostart') app.setLoginItemSettings({ openAtLogin: !!value });
     if (['apiEnabled', 'apiPort', 'apiBindAddress'].includes(key)) startApiServerIfEnabled();
@@ -543,8 +596,39 @@ function registerIpc() {
       mainWindow?.loadURL(WHATSAPP_URL);
     }
     broadcastSettings();
-    return settings.getAll();
+    return publicSettings();
   });
+
+  handleTrusted('lock:unlock', (e, passphrase) => {
+    if (!lockView || e.sender.id !== lockView.webContents.id) return { ok: false };
+    const waitMs = lockThrottle.waitMs();
+    if (waitMs > 0) return { ok: false, waitMs };
+    if (verifyPassphrase(passphrase, settings.get('appLock'))) {
+      lockThrottle.succeed();
+      unlockApp();
+      return { ok: true };
+    }
+    lockThrottle.fail();
+    return { ok: false, waitMs: lockThrottle.waitMs() };
+  });
+  handleTrusted('lock:set', (_e, { current, next } = {}) => {
+    const existing = settings.get('appLock');
+    if (existing && !verifyPassphrase(current, existing)) return { ok: false, error: 'wrong' };
+    if (typeof next !== 'string' || next.length < 4) return { ok: false, error: 'short' };
+    settings.set('appLock', hashPassphrase(next));
+    broadcastSettings();
+    tray?.rebuildMenu();
+    return { ok: true };
+  });
+  handleTrusted('lock:remove', (_e, { current } = {}) => {
+    const existing = settings.get('appLock');
+    if (existing && !verifyPassphrase(current, existing)) return { ok: false, error: 'wrong' };
+    settings.set('appLock', '');
+    broadcastSettings();
+    tray?.rebuildMenu();
+    return { ok: true };
+  });
+  onTrusted('lock-now', lockApp);
 
   handleTrusted('api:get-status', () => ({
     enabled: settings.get('apiEnabled'),
@@ -695,6 +779,13 @@ app.whenReady().then(() => {
   mainWindow = trustWindow(createMainWindow());
   lastActivity = Date.now();
   startIdleWatch();
+  setInterval(() => {
+    const minutes = settings.get('appLockIdleMinutes');
+    if (!minutes || lockView || !settings.get('appLock')) return;
+    if (mainWindow?.webContents.isCurrentlyAudible()) return; // a call or voice note is playing
+    if (Date.now() - lastActivity >= minutes * 60_000) lockApp();
+  }, 15_000);
+  lockApp(); // launch lock, no-op unless a passphrase is set
   startApiServerIfEnabled();
 
   // Tray creation touches icon files and a DBus-backed StatusNotifierItem, both of
@@ -717,6 +808,8 @@ app.whenReady().then(() => {
         startApiServerIfEnabled();
         tray?.rebuildMenu();
       },
+      onLock: lockApp,
+      isLockAvailable: () => !!settings.get('appLock') && !lockView,
       onQuit: () => {
         quitting = true;
         app.quit();

@@ -1,10 +1,10 @@
 'use strict';
 
-const BOOL_FIELDS = ['ctrlEnterToSend', 'closeToTray', 'startMinimized', 'autostart', 'apiEnabled', 'apiBridgeEnabled'];
-const NUMBER_FIELDS = ['idleReloadHours', 'apiPort'];
+const BOOL_FIELDS = ['ctrlEnterToSend', 'closeToTray', 'startMinimized', 'autostart', 'apiEnabled', 'apiBridgeEnabled', 'privacyBlur', 'privacyBlurOnFocusLoss', 'lockOnHide'];
+const NUMBER_FIELDS = ['idleReloadHours', 'apiPort', 'appLockIdleMinutes'];
 
 async function init() {
-  window.__yawfApplyI18n();
+  const dict = await window.__yawfApplyI18n();
   const settings = await window.yawf.getSettings();
 
   for (const key of BOOL_FIELDS) {
@@ -23,6 +23,25 @@ async function init() {
       window.yawf.setSetting(key, n);
     });
   }
+
+  const cur = document.getElementById('lockCurrent');
+  const next = document.getElementById('lockNext');
+  const msg = document.getElementById('lockMsg');
+  const say = (key, fallback) => {
+    msg.textContent = dict[key] || fallback;
+  };
+  const explain = (res, okKey, okText) => {
+    if (res.ok) say(okKey, okText);
+    else if (res.error === 'wrong') say('prefs.lockWrong', 'current passphrase is wrong');
+    else say('prefs.lockShort', 'too short');
+    if (res.ok) cur.value = next.value = '';
+  };
+  document.getElementById('lockSet').addEventListener('click', async () => {
+    explain(await window.yawf.setLock(cur.value, next.value), 'prefs.lockSaved', 'saved');
+  });
+  document.getElementById('lockRemove').addEventListener('click', async () => {
+    explain(await window.yawf.removeLock(cur.value), 'prefs.lockRemoved', 'lock removed');
+  });
 }
 
 init();

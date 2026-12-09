@@ -14,7 +14,7 @@ function createPreferencesWindow(parent, i18n) {
 
   win = new BrowserWindow({
     width: 480,
-    height: 420,
+    height: 640,
     resizable: true, // longer translations scroll instead of clipping
     minWidth: 400,
     minHeight: 320,

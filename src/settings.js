@@ -12,6 +12,11 @@ const DEFAULTS = {
   idleReloadHours: 4,
   zoomFactor: 1.0,
   windowState: null, // { x, y, width, height, maximized } of the main window
+  privacyBlur: false, // blur chat names, previews and messages until hovered
+  privacyBlurOnFocusLoss: false, // blur the whole window while it is not focused
+  appLock: '', // "salt:hash" of the passphrase, '' = no lock. Set only via the lock:set IPC.
+  appLockIdleMinutes: 0, // lock after this many idle minutes, 0 = off
+  lockOnHide: false, // lock when the window is hidden to the tray or minimized
   apiEnabled: false,
   apiBridgeEnabled: false,
   apiPort: 7862,

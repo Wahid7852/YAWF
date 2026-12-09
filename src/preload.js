@@ -6,7 +6,7 @@
 // installVerifySpeedups below, pushed one-way into the main world (nothing is
 // exposed back).
 
-const { ipcRenderer, contextBridge } = require('electron');
+const { ipcRenderer, contextBridge, webFrame } = require('electron');
 
 // verify-hooks:begin
 // Cold-start CPU fix. Profiling a boot showed ~115s of single-core CPU inside
@@ -447,6 +447,9 @@ document.addEventListener(
     } else if (e.shiftKey && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       openInChatSearch();
+    } else if (!e.shiftKey && e.key.toLowerCase() === 'l') {
+      e.preventDefault();
+      ipcRenderer.send('lock-now');
     } else if (e.key === '/') {
       // Ctrl+/ (Ctrl+Shift+/ on US layout produces '?', either is fine here)
       e.preventDefault();
@@ -479,12 +482,47 @@ document.addEventListener(
   true,
 );
 
+// Privacy blur. Static CSS (webFrame.insertCSS bypasses the page's CSP) keyed on two
+// classes on <html>, so toggling a setting is just a class flip. Selectors are the
+// data-testid hooks used elsewhere in YAWF; an unmatched one degrades to "not blurred".
+const PRIVACY_CSS = `
+  html.yawf-blur #pane-side [role="row"] :is([data-testid="cell-frame-title"], [data-testid="cell-frame-secondary"], img),
+  html.yawf-blur #main header :is([data-testid="conversation-info-header-chat-title"], img),
+  html.yawf-blur #main [data-testid^="conv-msg-"] { filter: blur(7px); transition: filter 0.12s; }
+  html.yawf-blur #pane-side [role="row"]:hover :is([data-testid="cell-frame-title"], [data-testid="cell-frame-secondary"], img),
+  html.yawf-blur #main header:hover :is([data-testid="conversation-info-header-chat-title"], img),
+  html.yawf-blur #main [data-testid^="conv-msg-"]:hover { filter: none; }
+  html.yawf-away body { filter: blur(18px); }
+`;
+let privacyCssInserted = false;
+let windowFocused = true;
+function applyPrivacy() {
+  const root = document.documentElement;
+  if (!root) return;
+  if (!privacyCssInserted) {
+    privacyCssInserted = true;
+    webFrame.insertCSS(PRIVACY_CSS);
+  }
+  root.classList.toggle('yawf-blur', !!cachedSettings.privacyBlur);
+  root.classList.toggle('yawf-away', !!cachedSettings.privacyBlurOnFocusLoss && !windowFocused);
+}
+window.addEventListener('blur', () => {
+  windowFocused = false;
+  applyPrivacy();
+});
+window.addEventListener('focus', () => {
+  windowFocused = true;
+  applyPrivacy();
+});
+
 ipcRenderer.invoke('settings:get-all').then((s) => {
   cachedSettings = s;
   cachedZoom = s.zoomFactor ?? 1.0;
+  applyPrivacy();
 });
 ipcRenderer.on('settings:changed', (_e, settings) => {
   cachedSettings = settings;
+  applyPrivacy();
 });
 
 // Idle-reload timer reset: any keyboard/mouse/scroll activity counts, throttled to 1/10s.
