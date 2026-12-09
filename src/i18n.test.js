@@ -53,3 +53,10 @@ test('non-English locales fall back to English for any key they have not transla
   assert.equal(typeof i18n.dict['tray.show'], 'string');
   assert.notEqual(i18n.dict['tray.show'], undefined);
 });
+
+test('t() replaces every occurrence of a variable', () => {
+  const { createI18n } = require('./i18n');
+  const i = createI18n('en');
+  i.dict['x'] = '{a} and {a}';
+  assert.equal(i.t('x', { a: 'z' }), 'z and z');
+});
