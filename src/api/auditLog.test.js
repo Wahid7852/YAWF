@@ -75,3 +75,12 @@ test('a malformed line in the log file is skipped rather than throwing', () => {
   assert.equal(entries.length, 1);
   assert.equal(entries[0].ok, true);
 });
+
+test('read() only scans the file tail and still returns whole, newest-first entries', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yawf-audit-tail-'));
+  const log = new AuditLog(dir, { maxBytes: 50 * 1024 * 1024 });
+  const pad = 'x'.repeat(2000);
+  for (let i = 0; i < 1500; i++) log.append({ n: i, pad }); // ~3MB, > 1MB tail window
+  const got = log.read({ limit: 5 });
+  assert.deepEqual(got.map((e) => e.n), [1499, 1498, 1497, 1496, 1495]);
+});
