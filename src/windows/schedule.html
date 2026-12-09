@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+<title data-i18n="schedule.title">Send later</title>
+<link rel="stylesheet" href="theme.css" />
+<style>
+  body { margin: 0; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 14px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 22px 0 6px; font-weight: 600; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 3px; }
+  input, textarea { width: 100%; box-sizing: border-box; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 7px; font: 13px system-ui, sans-serif; }
+  textarea { height: 90px; resize: vertical; }
+  button { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 4px; padding: 8px 16px; font-weight: 600; cursor: pointer; margin-top: 12px; }
+  button.quiet { background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); margin: 0; padding: 3px 9px; font-weight: normal; font-size: 12px; }
+  #msg { margin-left: 10px; font-size: 12px; color: var(--danger); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .status { color: var(--muted); }
+  .status.failed, .status.missed { color: var(--danger); }
+  .empty { color: var(--muted); font-size: 12px; padding: 6px 0; }
+</style>
+</head>
+<body>
+  <h1 data-i18n="schedule.heading">Send a message later</h1>
+  <label for="chat" data-i18n="schedule.chat">Chat (exactly as shown in the chat list)</label>
+  <input id="chat" type="text" />
+  <label for="text" data-i18n="schedule.text">Message</label>
+  <textarea id="text"></textarea>
+  <label for="when" data-i18n="schedule.when">Send at</label>
+  <input id="when" type="datetime-local" />
+  <button id="go" data-i18n="schedule.go">Schedule</button><span id="msg"></span>
+
+  <h2 data-i18n="schedule.queue">Queue</h2>
+  <table><tbody id="rows"></tbody></table>
+
+  <script src="i18n-apply.js"></script>
+  <script src="schedule-renderer.js"></script>
+</body>
+</html>

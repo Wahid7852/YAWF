@@ -14,6 +14,7 @@
   input[type="number"] { width: 56px; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 4px; }
   input[type="checkbox"] { width: 16px; height: 16px; }
   .row.stack { flex-direction: column; align-items: stretch; gap: 8px; }
+  textarea { width: 100%; box-sizing: border-box; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 6px; font: 12px ui-monospace, monospace; resize: vertical; }
   .inline { display: flex; gap: 6px; flex-wrap: wrap; }
   input[type="password"] { flex: 1; min-width: 140px; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 5px; }
   button { background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 5px 12px; cursor: pointer; }
@@ -116,6 +117,14 @@
       <button id="lockRemove" data-i18n="prefs.lockRemove">Remove</button>
     </div>
     <span class="hint" id="lockMsg"></span>
+  </div>
+
+  <div class="row stack">
+    <label for="snippets">
+      <span data-i18n="prefs.snippets.label">Snippets</span>
+      <span class="hint" data-i18n="prefs.snippets.hint">One per line: ;addr = 12 Main St. Type ;addr then Space or Tab in a chat to expand. Use \n for a line break.</span>
+    </label>
+    <textarea id="snippets" rows="4" spellcheck="false"></textarea>
   </div>
 
   <script src="i18n-apply.js"></script>

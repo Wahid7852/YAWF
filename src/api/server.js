@@ -9,6 +9,7 @@ const { keysRouter } = require('./routes/keys');
 const { auditRouter } = require('./routes/audit');
 const { webhooksRouter } = require('./routes/webhooks');
 const { sessionRouter } = require('./routes/session');
+const { messagesRouter } = require('./routes/messages');
 
 const LOOPBACK = ['127.0.0.1', 'localhost', '::1'];
 
@@ -67,7 +68,7 @@ function auditAndRateLimit(apiKeyStore, auditLog, limiter, { logBodies }) {
  * bridge-dependent routers (messages/chats/contacts/groups) are added by
  * later phases.
  */
-function createApiServer({ settings, apiKeyStore, auditLog, webhookStore, dispatcher, getBridgeClient = () => null }) {
+function createApiServer({ settings, apiKeyStore, auditLog, webhookStore, dispatcher, getBridgeClient = () => null, getSender = () => null }) {
   const app = express();
   // DNS-rebinding guard: when bound to loopback, only answer requests addressed to a
   // loopback name, so a web page can't reach the API through a hostname it controls.
@@ -89,6 +90,7 @@ function createApiServer({ settings, apiKeyStore, auditLog, webhookStore, dispat
   app.use('/api/v1/audit', auditRouter(apiKeyStore, auditLog));
   app.use('/api/v1/webhooks', webhooksRouter(apiKeyStore, webhookStore, dispatcher));
   app.use('/api/v1/session', sessionRouter(apiKeyStore, getBridgeClient));
+  app.use('/api/v1/messages', messagesRouter(apiKeyStore, messageLimiter, getSender));
 
   app.use((err, _req, res, _next) => {
     // body-parser errors (bad JSON, too large) carry a 4xx status: pass it through.

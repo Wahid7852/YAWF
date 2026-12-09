@@ -125,5 +125,20 @@
   "prefs.lockRemoved": "lock removed",
   "prefs.lockWrong": "current passphrase is wrong",
   "prefs.lockShort": "too short",
-  "shortcuts.lock": "Lock the app (needs an app lock passphrase)"
+  "shortcuts.lock": "Lock the app (needs an app lock passphrase)",
+  "schedule.title": "Send later",
+  "schedule.heading": "Send a message later",
+  "schedule.chat": "Chat (exactly as shown in the chat list)",
+  "schedule.text": "Message",
+  "schedule.when": "Send at",
+  "schedule.go": "Schedule",
+  "schedule.queue": "Queue",
+  "schedule.empty": "Nothing scheduled",
+  "schedule.cancel": "Cancel",
+  "tray.schedule": "Send later…",
+  "shortcuts.schedule": "Send a message later",
+  "prefs.snippets.label": "Snippets",
+  "prefs.snippets.hint": "One per line: ;addr = 12 Main St. Type ;addr then Space or Tab in a chat to expand. Use \\\\n for a line break.",
+  "schedule.sent": "Scheduled message sent to {chat}",
+  "schedule.failed": "Scheduled message to {chat} failed: {error}"
 }

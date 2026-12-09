@@ -24,6 +24,10 @@ async function init() {
     });
   }
 
+  const snippets = document.getElementById('snippets');
+  snippets.value = settings.snippets || '';
+  snippets.addEventListener('change', () => window.yawf.setSetting('snippets', snippets.value));
+
   const cur = document.getElementById('lockCurrent');
   const next = document.getElementById('lockNext');
   const msg = document.getElementById('lockMsg');

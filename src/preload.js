@@ -364,6 +364,97 @@ function openInChatSearch() {
   }, 200);
 }
 
+// --- Send engine (scheduled messages, API POST /messages) ---
+// Opens the target chat through the chat search box (real click), types the text
+// into the composer and presses a real Enter. Runs entirely on DOM hooks already
+// verified live; each failure throws a message that ends up in the schedule list.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const normText = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+async function waitFor(fn, ms = 4000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const v = fn();
+    if (v) return v;
+    await sleep(100);
+  }
+  return null;
+}
+
+function openChatTitle() {
+  return normText(document.querySelector('[data-testid="conversation-info-header-chat-title"]')?.textContent);
+}
+
+function openChatTitleRaw() {
+  return (document.querySelector('[data-testid="conversation-info-header-chat-title"]')?.textContent || '').trim();
+}
+
+function insertLines(text) {
+  text.split('\n').forEach((line, i) => {
+    if (i > 0) document.execCommand('insertLineBreak');
+    if (line) document.execCommand('insertText', false, line);
+  });
+}
+
+async function sendMessage({ chat, text }) {
+  if (!document.querySelector('#pane-side')) throw new Error('WhatsApp is not signed in');
+  if (openChatTitle() !== normText(chat)) {
+    const search = document.querySelector('[aria-label="Search or start a new chat"]');
+    if (!search) throw new Error('chat search box not found');
+    search.focus();
+    document.execCommand('selectAll');
+    document.execCommand('insertText', false, chat);
+    const row = await waitFor(() =>
+      Array.from(document.querySelectorAll('#pane-side [role="row"]')).find(
+        (r) => normText(r.querySelector('[data-testid="cell-frame-title"]')?.textContent) === normText(chat),
+      ),
+    );
+    if (!row) {
+      document.execCommand('selectAll');
+      document.execCommand('delete');
+      throw new Error(`chat "${chat}" not found`);
+    }
+    simulateClickOn(row);
+    if (!(await waitFor(() => openChatTitle() === normText(chat)))) throw new Error(`could not open chat "${chat}"`);
+  }
+  const composer = await waitFor(getComposer);
+  if (!composer) throw new Error('composer not found');
+  composer.focus();
+  if (composer.textContent.trim()) throw new Error('composer already holds a draft, not overwriting it');
+  insertLines(text);
+  await sleep(200);
+  ipcRenderer.send('simulate-key', { key: 'Enter', ctrl: !!cachedSettings.ctrlEnterToSend });
+  if (!(await waitFor(() => !composer.textContent.trim(), 4000))) throw new Error('send not confirmed (composer still has text)');
+}
+
+ipcRenderer.on('send:call', async (_e, msg) => {
+  try {
+    await sendMessage(msg.args);
+    ipcRenderer.send('send:result', { id: msg.id, ok: true, result: {} });
+  } catch (err) {
+    ipcRenderer.send('send:result', { id: msg.id, ok: false, error: err.message });
+  }
+});
+
+// --- Snippets: ";trigger" + Space/Tab in the composer expands to the saved text ---
+function tryExpandSnippet(e) {
+  const map = cachedSettings.snippetMap;
+  if (!map) return false;
+  const composer = getComposer();
+  if (!composer || document.activeElement !== composer) return false;
+  const sel = window.getSelection();
+  if (!sel || !sel.isCollapsed || !sel.anchorNode) return false;
+  const before = (sel.anchorNode.textContent || '').slice(0, sel.anchorOffset);
+  const m = /(?:^|\s);(\w{1,32})$/.exec(before);
+  if (!m || !Object.hasOwn(map, m[1])) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  for (let i = 0; i <= m[1].length; i += 1) sel.modify('extend', 'backward', 'character');
+  document.execCommand('delete');
+  insertLines(map[m[1]]);
+  return true;
+}
+
 function sendCtrlEnterAsEnter(composer) {
   const evt = new KeyboardEvent('keydown', {
     key: 'Enter',
@@ -381,6 +472,8 @@ document.addEventListener(
   'keydown',
   (e) => {
     const ctrlOrCmd = e.ctrlKey || e.metaKey;
+
+    if ((e.key === ' ' || e.key === 'Tab') && !ctrlOrCmd && !e.altKey && !e.shiftKey && tryExpandSnippet(e)) return;
 
     // Alt+Up / Alt+Down: previous/next chat (not Ctrl-gated, so this must be
     // checked before the ctrlOrCmd early-return below)
@@ -447,6 +540,9 @@ document.addEventListener(
     } else if (e.shiftKey && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       openInChatSearch();
+    } else if (e.shiftKey && e.key.toLowerCase() === 'l') {
+      e.preventDefault();
+      ipcRenderer.send('open-schedule', openChatTitleRaw());
     } else if (!e.shiftKey && e.key.toLowerCase() === 'l') {
       e.preventDefault();
       ipcRenderer.send('lock-now');

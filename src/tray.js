@@ -41,6 +41,7 @@ function createTray({
   onToggleApi,
   onQuit,
   onLock,
+  onSchedule,
   isLockAvailable,
   isWindowVisible,
 }) {
@@ -56,6 +57,7 @@ function createTray({
       { label: t('tray.refresh'), click: onRefresh },
       { label: t('tray.openPhoneDialog'), click: onOpenPhoneDialog },
       { label: t('tray.preferences'), click: onPreferences },
+      { label: t('tray.schedule'), click: onSchedule },
       { label: t('tray.shortcuts'), click: onShortcuts },
       { label: t('tray.resourceMonitor'), click: onResourceMonitor },
       { type: 'separator' },

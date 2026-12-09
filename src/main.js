@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage, Menu, desktopCapturer, screen, WebContentsView } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage, Menu, desktopCapturer, screen, WebContentsView, Notification } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -17,6 +17,9 @@ const { createPhoneDialog } = require('./windows/phoneDialog');
 const { createShortcutsWindow } = require('./windows/shortcutsWindow');
 const { createResourceMonitor } = require('./windows/resourceMonitor');
 const { createApiDashboard } = require('./windows/apiDashboardWindow');
+const { createScheduleDialog } = require('./windows/scheduleWindow');
+const { ScheduleStore } = require('./scheduler');
+const { parseSnippets } = require('./snippets');
 const { captureScreenshot } = require('./screenshot');
 const { createI18n } = require('./i18n');
 const { ApiKeyStore } = require('./api/apiKeyStore');
@@ -150,6 +153,11 @@ let auditLog = null;
 let webhookStore = null;
 let webhookDispatcher = null;
 let apiServer = null;
+
+let scheduleStore = null;
+let sendClient = null;
+let sendChain = Promise.resolve(); // sends run strictly one at a time
+let scheduleContextChat = '';
 
 let bridgeToken = null;
 let bridgeClient = null;
@@ -477,7 +485,7 @@ function toggleWindow() {
 // What renderers may see: never the passphrase hash.
 function publicSettings() {
   const { appLock, ...rest } = settings.getAll();
-  return { ...rest, appLockSet: !!appLock };
+  return { ...rest, appLockSet: !!appLock, snippetMap: parseSnippets(rest.snippets) };
 }
 
 function broadcastSettings() {
@@ -534,6 +542,10 @@ function openResourceMonitor() {
   if (lockView) return null;
   return trustWindow(createResourceMonitor(mainWindow, i18n));
 }
+function openScheduleDialog() {
+  if (lockView) return null;
+  return trustWindow(createScheduleDialog(mainWindow, i18n));
+}
 function openApiDashboard() {
   if (lockView) return null;
   return trustWindow(createApiDashboard(mainWindow, i18n));
@@ -569,12 +581,42 @@ async function startApiServerIfEnabled() {
     // routes/session.js's comment for why capturing the value here directly
     // would permanently see today's (pre-bridge) null.
     getBridgeClient: () => bridgeClient,
+    getSender: () => (mainWindow && !mainWindow.isDestroyed() ? { send: sendWhatsAppMessage, scheduleStore } : null),
   });
   try {
     await server.start();
     apiServer = server;
   } catch (err) {
     console.error('[YAWF] API server failed to start:', err.message);
+  }
+}
+
+// Drives the open WhatsApp page to send a message (see preload's sendMessage). Serialized:
+// two overlapping sends would fight over the same search box and composer.
+function sendWhatsAppMessage(msg) {
+  const run = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return Promise.reject(new Error('main window is not available'));
+    return sendClient.call('send', msg);
+  };
+  const result = sendChain.then(run, run);
+  sendChain = result.catch(() => {});
+  return result;
+}
+
+function notify(body) {
+  if (Notification.isSupported()) new Notification({ title: 'YAWF', body }).show();
+}
+
+async function runDueScheduled() {
+  for (const item of scheduleStore.takeDue()) {
+    try {
+      await sendWhatsAppMessage({ chat: item.chat, text: item.text });
+      scheduleStore.finish(item.id, { ok: true });
+      notify(i18n.t('schedule.sent', { chat: item.chat }));
+    } catch (err) {
+      scheduleStore.finish(item.id, { ok: false, error: err.message });
+      notify(i18n.t('schedule.failed', { chat: item.chat, error: err.message }));
+    }
   }
 }
 
@@ -629,6 +671,25 @@ function registerIpc() {
     return { ok: true };
   });
   onTrusted('lock-now', lockApp);
+
+  // Send engine: results come back from the page's preload (main window only, id-correlated).
+  onFromMainWindow('send:result', (_e, msg) => sendClient?.handleResult(msg));
+  // Real Enter / Ctrl+Enter for the composer: sendInputEvent is the only input path React honours.
+  onTrusted('simulate-key', (_e, { key, ctrl } = {}) => {
+    if (key !== 'Enter' || !mainWindow) return;
+    const modifiers = ctrl ? ['control'] : [];
+    mainWindow.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return', modifiers });
+    mainWindow.webContents.sendInputEvent({ type: 'char', keyCode: '\r', modifiers });
+    mainWindow.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return', modifiers });
+  });
+  onTrusted('open-schedule', (_e, chatTitle) => {
+    scheduleContextChat = typeof chatTitle === 'string' ? chatTitle.slice(0, 200) : '';
+    openScheduleDialog();
+  });
+  handleTrusted('schedule:context', () => scheduleContextChat);
+  handleTrusted('schedule:list', () => scheduleStore.list());
+  handleTrusted('schedule:add', (_e, item) => scheduleStore.add(item || {}));
+  handleTrusted('schedule:cancel', (_e, id) => scheduleStore.cancel(id));
 
   handleTrusted('api:get-status', () => ({
     enabled: settings.get('apiEnabled'),
@@ -773,6 +834,8 @@ app.whenReady().then(() => {
   auditLog = new AuditLog(userDataDir);
   webhookStore = new WebhookStore(userDataDir);
   webhookDispatcher = new WebhookDispatcher({ webhookStore });
+  scheduleStore = new ScheduleStore(userDataDir);
+  sendClient = new BridgeClient({ send: (p) => mainWindow?.webContents.send('send:call', p), timeoutMs: 45_000 });
 
   registerIpc();
 
@@ -785,6 +848,7 @@ app.whenReady().then(() => {
     if (mainWindow?.webContents.isCurrentlyAudible()) return; // a call or voice note is playing
     if (Date.now() - lastActivity >= minutes * 60_000) lockApp();
   }, 15_000);
+  setInterval(() => runDueScheduled().catch((err) => console.error('[YAWF] schedule run failed:', err.message)), 10_000);
   lockApp(); // launch lock, no-op unless a passphrase is set
   startApiServerIfEnabled();
 
@@ -808,6 +872,7 @@ app.whenReady().then(() => {
         startApiServerIfEnabled();
         tray?.rebuildMenu();
       },
+      onSchedule: openScheduleDialog,
       onLock: lockApp,
       isLockAvailable: () => !!settings.get('appLock') && !lockView,
       onQuit: () => {

@@ -17,6 +17,7 @@ const DEFAULTS = {
   appLock: '', // "salt:hash" of the passphrase, '' = no lock. Set only via the lock:set IPC.
   appLockIdleMinutes: 0, // lock after this many idle minutes, 0 = off
   lockOnHide: false, // lock when the window is hidden to the tray or minimized
+  snippets: '', // one ";trigger = text" per line, see snippets.js
   apiEnabled: false,
   apiBridgeEnabled: false,
   apiPort: 7862,
