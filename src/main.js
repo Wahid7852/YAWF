@@ -347,6 +347,14 @@ function createMainWindow() {
   applySpellCheckerLanguage(win);
   win.loadURL(WHATSAPP_URL);
 
+  // Renderer-initiated navigation away from WhatsApp (a link that slips past the
+  // window-open handler) goes to the system browser, never into this window.
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url.startsWith(WHATSAPP_URL)) return;
+    e.preventDefault();
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+  });
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -443,6 +451,9 @@ async function stopApiServer() {
 async function startApiServerIfEnabled() {
   await stopApiServer();
   if (!settings.get('apiEnabled')) return;
+  if (!['127.0.0.1', 'localhost', '::1'].includes(settings.get('apiBindAddress'))) {
+    console.warn('[YAWF] API bound to a non-loopback address over plain HTTP: keys travel unencrypted');
+  }
   // Lazy: keeps express + its dep tree off the startup path when the API is off (the default).
   const { createApiServer } = require('./api/server');
   const server = createApiServer({
