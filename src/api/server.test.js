@@ -190,3 +190,21 @@ test('malformed JSON body returns 400, not 500', async () => {
     await server.stop();
   }
 });
+
+test('loopback-bound API rejects a foreign Host header (DNS rebinding)', async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const { request } = require('node:http');
+    const status = await new Promise((resolve, reject) => {
+      const u = new URL(`${baseUrl}/api/v1/health`);
+      request({ host: u.hostname, port: u.port, path: u.pathname, headers: { Host: 'evil.example' } }, (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      }).on('error', reject).end();
+    });
+    assert.equal(status, 421);
+    assert.equal((await fetch(`${baseUrl}/api/v1/health`)).status, 200);
+  } finally {
+    await server.stop();
+  }
+});
