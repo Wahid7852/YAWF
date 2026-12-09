@@ -71,11 +71,11 @@ app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-domain-reliability');
 app.commandLine.appendSwitch('disable-breakpad');
 
-// Every ipcMain handler below is reachable only from windows we created and
-// loaded from our own local files (see registerIpc/trustWindow) - the one
-// window that loads remote content, mainWindow's WhatsApp Web page, has no
-// contextBridge exposure and no nodeIntegration, so it has no way to call
-// ipcRenderer at all. This set is belt-and-suspenders: it means a future
+// Every ipcMain handler below is reachable only from windows we created
+// (see registerIpc/trustWindow). That includes mainWindow: its preload (isolated
+// world) legitimately calls these channels, while the WhatsApp Web page itself
+// (main world) has no contextBridge exposure and no nodeIntegration, so it has
+// no way to call ipcRenderer at all. This set is belt-and-suspenders: it means a future
 // mistake (e.g. someone adding a contextBridge to the main window, or a
 // dialog window navigating somewhere unexpected) fails closed instead of
 // silently granting IPC access to untrusted content.
@@ -110,9 +110,9 @@ function onTrusted(channel, fn) {
 }
 
 // A DELIBERATELY separate, narrower trust check from trustedWebContentsIds above -
-// mainWindow's WhatsApp Web page must never be added to that set (see the bridge
-// injection comment near injectBridge()), but the bridge relay channels below are
-// the one place main.js does expect traffic from that specific webContents. This
+// the bridge relay channels below carry data that originated in the WhatsApp Web
+// page's main world (relayed by preload), so they get their own token-gated tier
+// instead of the full IPC surface. This
 // name is intentionally different from handleTrusted/onTrusted so a reviewer never
 // mistakes this for the same, stronger trust tier those grant to YAWF's own windows.
 function onFromMainWindow(channel, fn) {
@@ -550,6 +550,7 @@ function registerIpc() {
   onTrusted('whatsapp-error-detected', () => scheduleReload('in-page error screen detected'));
 
   handleTrusted('zoom:set', (_e, factor) => {
+    if (!Number.isFinite(factor)) return settings.get('zoomFactor');
     const clamped = Math.min(3, Math.max(0.5, factor));
     settings.set('zoomFactor', clamped);
     mainWindow?.webContents.setZoomFactor(clamped);
@@ -565,7 +566,7 @@ function registerIpc() {
   // computes the target element's coordinates and asks main to inject a real
   // click via sendInputEvent, rather than trying to click from page JS.
   onTrusted('simulate-click', (_e, { x, y } = {}) => {
-    if (!mainWindow || typeof x !== 'number' || typeof y !== 'number') return;
+    if (!mainWindow || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const point = { x: Math.round(x), y: Math.round(y) };
     mainWindow.webContents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, ...point });
     mainWindow.webContents.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, ...point });
@@ -656,7 +657,7 @@ app.whenReady().then(() => {
   }
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) mainWindow = createMainWindow();
+    if (BrowserWindow.getAllWindows().length === 0) mainWindow = trustWindow(createMainWindow());
     else toggleWindow();
   });
 });
