@@ -4,7 +4,7 @@
 
 **Yet Another WhatsApp Fork**
 
-An unofficial WhatsApp desktop client for Linux and Windows, built to outlive the page it wraps.
+An unofficial WhatsApp desktop client for Linux and Windows, built on Electron.
 
 [![Build](https://github.com/Wahid7852/YAWF/actions/workflows/build.yml/badge.svg)](https://github.com/Wahid7852/YAWF/actions/workflows/build.yml)
 [![Release](https://github.com/Wahid7852/YAWF/actions/workflows/release.yml/badge.svg)](https://github.com/Wahid7852/YAWF/actions/workflows/release.yml)
@@ -12,21 +12,8 @@ An unofficial WhatsApp desktop client for Linux and Windows, built to outlive th
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey)
 
-[Install](#install) · [Features](#features) · [Shortcuts](#keyboard-shortcuts) · [Automation API](docs/automation-api.md) · [Contributing](CONTRIBUTING.md)
-
-<img src="screenshots/login.png" alt="YAWF showing the WhatsApp Web login screen" width="760" />
-
+[Install](#install) · [Features](#features) · [Shortcuts](#keyboard-shortcuts) · [Contributing](CONTRIBUTING.md)
 </div>
-
-## Why YAWF
-
-WhatsApp Web crashes, hangs and leaks memory regardless of the shell around it. Most wrappers are a webview and a tray icon. YAWF treats the page as the part that fails and builds the app around that.
-
-- **Recovers on its own.** Reloads after renderer crashes and WhatsApp's own "something went wrong" screen, with backoff so it never loops.
-- **Stays lean.** Idle heap reset after 4h, V8 capped at 40% of physical RAM, live resource monitor built in.
-- **Built for power users.** Markdown shortcuts, image paste, screenshot straight into a chat, multiple isolated accounts, a local automation API.
-
-Originally a C++/gtkmm/WebKitGTK app forked from [xeco23/WasIstLos](https://github.com/xeco23/WasIstLos). Rewritten from scratch on Electron as of 3.0.0.
 
 ## Install
 
@@ -100,51 +87,6 @@ Local HTTP API with API keys, webhooks and an audit log. See [`docs/automation-a
 | `Ctrl+/` | Shortcut list |
 
 `Ctrl+Enter` to send (instead of `Enter`) is opt-in under Preferences.
-
-## Screenshots
-
-<table>
-  <tr>
-    <td align="center"><img src="screenshots/preferences.png" alt="Preferences window" height="300" /><br /><sub>Preferences</sub></td>
-    <td align="center"><img src="screenshots/shortcuts.png" alt="Keyboard shortcuts window" height="300" /><br /><sub>Shortcuts</sub></td>
-    <td align="center"><img src="screenshots/phone-dialog.png" alt="Open chat by phone number dialog" height="300" /><br /><sub>Open by number</sub></td>
-  </tr>
-  <tr>
-    <td colspan="3" align="center">
-      <img src="screenshots/resource-monitor.png" alt="Live resource monitor" height="300" />
-      <img src="screenshots/api-dashboard.png" alt="Automation API dashboard" height="300" />
-      <br /><sub>Resource monitor · Automation API dashboard</sub>
-    </td>
-  </tr>
-</table>
-
-## Compared to elecwhat
-
-Both are Electron, so the numbers compare engineering choices, not engines. Fresh launch, idle at the login screen, RSS summed across all processes, measured on a 16 GB machine:
-
-| | RSS | CPU |
-|---|---|---|
-| YAWF (~45s uptime) | ~780 MB | settles to near-idle |
-| [elecwhat](https://github.com/piec/elecwhat) (~90s uptime) | ~1785 MB | pinned at 85-92% |
-
-## Known gaps
-
-- Windows builds are cross-built and CI-tested, but haven't had a full manual pass on real hardware (calls, tray, notifications, screenshot-to-chat)
-- No macOS build
-- `.rpm` untested locally (no `rpmbuild` in dev), same pipeline as the verified `.deb` and `.pacman`
-- The 16 translations are AI-generated, no native-speaker review yet
-- Flatpak and PPA are unpublished
-
-What has and hasn't been verified, and how, is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## Building
-
-```sh
-npm run dist:linux   # .deb .AppImage .rpm .pacman
-npm run dist:win     # NSIS installer + portable (needs wine on Linux)
-```
-
-Both go through electron-builder (`electron-builder.yml`). Snap needs the CI-only `snapcore/action-build` wrapper. Release process: [`RELEASING.md`](RELEASING.md).
 
 ## License
 
