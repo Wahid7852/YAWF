@@ -40,7 +40,7 @@ async function tick() {
 async function init() {
   dict = await window.__yawfApplyI18n();
   tick();
-  const interval = setInterval(tick, 2000);
+  const interval = setInterval(() => !document.hidden && tick(), 2000);
   window.addEventListener('beforeunload', () => clearInterval(interval));
 }
 

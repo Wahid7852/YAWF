@@ -155,7 +155,7 @@ async function init() {
   dict = await window.__yawfApplyI18n();
   wireEvents();
   await refreshAll();
-  const interval = setInterval(refreshAll, 3000);
+  const interval = setInterval(() => !document.hidden && refreshAll(), 3000);
   window.addEventListener('beforeunload', () => clearInterval(interval));
 }
 
