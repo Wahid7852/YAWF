@@ -90,9 +90,7 @@ resynced from scratch whenever the user clicks a chat directly. Neither
 failure mode was something a code read would have caught - both needed a
 real account and repeated key presses to surface.
 
-Not yet exercised: navigating past the edge of what WhatsApp Web currently
-has rendered (a virtualized list - this is a deliberate no-op today rather
-than an attempt to scroll and retry), and non-English UI languages for the
+Not yet exercised live: edge scrolling (past the rendered window it scrolls the chat list and retries once) and aria-selected current-chat detection (index fallback if WhatsApp drops that attribute), and non-English UI languages for the
 `aria-label`-based selectors these shortcuts rely on (`Search`, `Search or
 start a new chat`).
 

@@ -305,18 +305,36 @@ document.addEventListener(
   true
 );
 
-// Alt+Up/Alt+Down: move to the previous/next chat and open it. Only
-// navigates among chats WhatsApp Web currently has rendered (it virtualizes
-// the list) - at the top/bottom of what's rendered this is a no-op rather
-// than scrolling to reveal more, a deliberate scope limit rather than an
-// oversight.
-function navigateChat(direction) {
+// Alt+Up/Alt+Down: move to the previous/next chat and open it. The current
+// chat is the row WhatsApp marks selected (aria-selected), so it stays right
+// after reorders and on the first press; the tracked index is only a fallback.
+// At the edge of the rendered (virtualized) list it scrolls the pane to load
+// more, then retries once.
+function currentChatIndex(rows) {
+  const sel = rows.findIndex((r) => r.row.matches('[aria-selected="true"]') || r.row.querySelector('[aria-selected="true"]'));
+  return sel >= 0 ? sel : yawfCurrentChatIndex;
+}
+
+function navigateChat(direction, retry = true) {
   const rows = sortedChatRows();
   if (rows.length === 0) return;
-  const targetIndex = yawfCurrentChatIndex + direction;
-  if (targetIndex < 0 || targetIndex >= rows.length) return;
-  yawfCurrentChatIndex = targetIndex;
-  simulateClickOn(rows[targetIndex].row);
+  const cur = currentChatIndex(rows);
+  const target = cur < 0 ? (direction > 0 ? 0 : rows.length - 1) : cur + direction;
+  if (target < 0 || target >= rows.length) {
+    const pane = document.getElementById('pane-side');
+    const scroller = pane && [pane, ...pane.querySelectorAll('*')].find((el) => el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(window.getComputedStyle(el).overflowY));
+    if (!retry || !scroller) return;
+    const before = scroller.scrollTop;
+    scroller.scrollTop += direction * scroller.clientHeight * 0.8;
+    if (scroller.scrollTop === before) return; // true end of list
+    setTimeout(() => navigateChat(direction, false), 250);
+    return;
+  }
+  yawfCurrentChatIndex = target;
+  const el = rows[target].row;
+  el.scrollIntoView({ block: 'nearest' });
+  // let the scroll settle so the click lands on the row, not under the header
+  window.requestAnimationFrame(() => simulateClickOn(el));
 }
 
 // Ctrl+F: focus the main chat-list search box.
