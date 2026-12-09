@@ -1,7 +1,6 @@
 'use strict';
 
 const express = require('express');
-const crypto = require('node:crypto');
 
 const { bearerToken, normalizeIp } = require('./auth');
 const { RateLimiter } = require('./rateLimit');
@@ -11,22 +10,23 @@ const { auditRouter } = require('./routes/audit');
 const { webhooksRouter } = require('./routes/webhooks');
 const { sessionRouter } = require('./routes/session');
 
-/** Hashes the presented raw key for use as a rate-limit/audit bucket key, so raw
- * key material never sits around in the limiter's in-memory Map. */
-function bucketKeyFor(req) {
+/** Rate-limit bucket: the key's id if the presented key is valid, else the client IP.
+ * Never the presented key itself - bucketing on unverified input lets a caller
+ * mint a fresh bucket (and a fresh allowance) per guess. */
+function bucketKeyFor(req, apiKeyStore) {
   const rawKey = req.get('x-api-key') || bearerToken(req.get('authorization'));
-  if (rawKey) return crypto.createHash('sha256').update(rawKey).digest('hex');
-  return normalizeIp(req.ip) || 'unknown';
+  const id = apiKeyStore.idOf(rawKey);
+  return id ? `key:${id}` : `ip:${normalizeIp(req.ip) || 'unknown'}`;
 }
 
 /** General rate limit + audit logging for everything under /api/v1 except /health.
  * Runs before each route's own requireAuth, so req.apiKey isn't set yet here -
  * the audit entry is written on the response 'finish' event, by which point
  * downstream middleware has populated it (if auth succeeded). */
-function auditAndRateLimit(auditLog, limiter, { logBodies }) {
+function auditAndRateLimit(apiKeyStore, auditLog, limiter, { logBodies }) {
   return (req, res, next) => {
     const start = Date.now();
-    const { allowed, retryAfterMs } = limiter.check(bucketKeyFor(req));
+    const { allowed, retryAfterMs } = limiter.check(bucketKeyFor(req, apiKeyStore));
 
     res.on('finish', () => {
       auditLog.append({
@@ -67,19 +67,21 @@ function auditAndRateLimit(auditLog, limiter, { logBodies }) {
  */
 function createApiServer({ settings, apiKeyStore, auditLog, webhookStore, dispatcher, getBridgeClient = () => null }) {
   const app = express();
-  app.use(express.json({ limit: '10mb' }));
+  app.use(express.json({ limit: '100kb' }));
 
   const generalLimiter = new RateLimiter({ limit: settings.get('apiRateLimitPerMin'), windowMs: 60_000 });
   const messageLimiter = new RateLimiter({ limit: settings.get('apiMessageRateLimitPerMin'), windowMs: 60_000 });
 
   app.use('/api/v1/health', healthRouter());
-  app.use('/api/v1', auditAndRateLimit(auditLog, generalLimiter, { logBodies: settings.get('apiAuditLogBodies') }));
+  app.use('/api/v1', auditAndRateLimit(apiKeyStore, auditLog, generalLimiter, { logBodies: settings.get('apiAuditLogBodies') }));
   app.use('/api/v1/keys', keysRouter(apiKeyStore));
   app.use('/api/v1/audit', auditRouter(apiKeyStore, auditLog));
   app.use('/api/v1/webhooks', webhooksRouter(apiKeyStore, webhookStore, dispatcher));
   app.use('/api/v1/session', sessionRouter(apiKeyStore, getBridgeClient));
 
   app.use((err, _req, res, _next) => {
+    // body-parser errors (bad JSON, too large) carry a 4xx status: pass it through.
+    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.type === 'entity.parse.failed' ? 'invalid JSON body' : err.message });
     console.error('[YAWF] API server error:', err.message);
     res.status(500).json({ error: 'internal error' });
   });
