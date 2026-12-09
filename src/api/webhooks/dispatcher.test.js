@@ -155,3 +155,13 @@ test('deliverTest() delivers a synthetic event through the real HMAC pipeline wh
   assert.equal(calls.length, 1);
   assert.equal(store.get(hook.id).lastStatus, 'delivered');
 });
+
+test('custom headers cannot override the signature, and fetch gets a timeout signal', async () => {
+  let seen;
+  const store = { findForEvent: () => [], get: () => null, recordDelivery() {} };
+  const d = new WebhookDispatcher({ webhookStore: store, fetchImpl: async (_u, opts) => ((seen = opts), { ok: true }) });
+  d._deliver({ id: 'w', url: 'http://x', secret: 's', headers: { 'X-YAWF-Signature': 'forged' }, retryCount: 0 }, { event: 'e' }, 0);
+  await new Promise((r) => setImmediate(r));
+  assert.match(seen.headers['X-YAWF-Signature'], /^sha256=[0-9a-f]{64}$/);
+  assert.ok(seen.signal instanceof AbortSignal);
+});
