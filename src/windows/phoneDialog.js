@@ -17,6 +17,7 @@ function createPhoneDialog(parent, i18n) {
     resizable: false,
     parent,
     modal: true,
+    backgroundColor: '#1e1e1e', // matches the pages' dark background: no white flash while loading
     title: i18n.t('phoneDialog.title'),
     webPreferences: {
       preload: path.join(__dirname, 'phoneDialogPreload.js'),

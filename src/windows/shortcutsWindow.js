@@ -16,6 +16,7 @@ function createShortcutsWindow(parent, i18n) {
     height: 520,
     resizable: false,
     parent,
+    backgroundColor: '#1e1e1e', // matches the pages' dark background: no white flash while loading
     title: i18n.t('shortcuts.title'),
     webPreferences: {
       preload: path.join(__dirname, 'shortcutsPreload.js'),

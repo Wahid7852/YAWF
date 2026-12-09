@@ -16,6 +16,7 @@ function createApiDashboard(parent, i18n) {
     height: 600,
     resizable: true,
     parent,
+    backgroundColor: '#1e1e1e', // matches the pages' dark background: no white flash while loading
     title: i18n.t('apiDashboard.title'),
     webPreferences: {
       preload: path.join(__dirname, 'apiDashboardPreload.js'),
