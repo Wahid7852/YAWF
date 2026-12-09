@@ -674,13 +674,16 @@ function registerIpc() {
 
   // Send engine: results come back from the page's preload (main window only, id-correlated).
   onFromMainWindow('send:result', (_e, msg) => sendClient?.handleResult(msg));
-  // Real Enter / Ctrl+Enter for the composer: sendInputEvent is the only input path React honours.
-  onTrusted('simulate-key', (_e, { key, ctrl } = {}) => {
-    if (key !== 'Enter' || !mainWindow) return;
-    const modifiers = ctrl ? ['control'] : [];
-    mainWindow.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return', modifiers });
-    mainWindow.webContents.sendInputEvent({ type: 'char', keyCode: '\r', modifiers });
-    mainWindow.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return', modifiers });
+  // Real keys for the composer (Enter, Shift+Enter, Backspace): its editor ignores execCommand for
+  // newlines and deletes, and only trusted input events get through.
+  onTrusted('simulate-key', (_e, { key, ctrl, shift } = {}) => {
+    const keyCode = { Enter: 'Return', Backspace: 'Backspace' }[key];
+    if (!keyCode || !mainWindow) return;
+    const modifiers = [ctrl && 'control', shift && 'shift'].filter(Boolean);
+    const wc = mainWindow.webContents;
+    wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
+    if (key === 'Enter') wc.sendInputEvent({ type: 'char', keyCode: '\r', modifiers });
+    wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
   });
   onTrusted('open-schedule', (_e, chatTitle) => {
     scheduleContextChat = typeof chatTitle === 'string' ? chatTitle.slice(0, 200) : '';

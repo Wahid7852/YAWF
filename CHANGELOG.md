@@ -6,6 +6,7 @@ All notable changes to this project are documented here. This project adheres to
 ## Unreleased
 
 ### Added
+* Send later (`Ctrl+Shift+L`), snippets (`;trigger` + Space), and `POST /api/v1/messages` to send or schedule through the API
 * Privacy mode: app lock (passphrase overlay, idle/hide/manual lock, throttled guesses) and blur-until-hover
 * Main window remembers its size, position and maximized state
 * Dialogs use a warm light/dark theme that follows the OS

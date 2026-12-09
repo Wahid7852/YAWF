@@ -64,6 +64,12 @@ npm start
 - Blur mode: chat names, previews, avatars and messages blur until hovered
 - Optional blur of the whole window while it is not focused
 
+### Productivity
+
+- Send later: `Ctrl+Shift+L` schedules a message for any chat, with a queue you can cancel from
+- Snippets: type `;addr` then Space or Tab to expand saved text (define them in Preferences)
+- Scriptable: `POST /api/v1/messages` sends or schedules through the [local API](docs/automation-api.md)
+
 ### Reliability
 
 - Auto-recovery on renderer crash and in-page error screens
@@ -90,6 +96,7 @@ Local HTTP API with API keys, webhooks and an audit log. See [`docs/automation-a
 | `Ctrl+Shift+F` | Search within the open chat |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `F11` | Fullscreen |
+| `Ctrl+Shift+L` | Send a message later |
 | `Ctrl+L` | Lock the app (after setting a passphrase in Preferences) |
 | `Ctrl+/` | Shortcut list |
 

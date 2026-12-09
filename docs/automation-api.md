@@ -57,7 +57,9 @@ creation time and stored hashed - if you lose one, revoke and create a new one.
 | GET | `/api/v1/session` | viewer | implemented (needs `apiBridgeEnabled`) |
 | GET | `/api/v1/session/qr` | viewer | implemented (needs `apiBridgeEnabled`) |
 | POST | `/api/v1/session/logout` | admin | not planned - would need UI automation, see below |
-| POST | `/api/v1/messages` | operator | planned |
+| POST | `/api/v1/messages` | operator | implemented: `{chat, text}` sends now, add `sendAt` (ISO string or ms epoch) to schedule |
+| GET | `/api/v1/messages/scheduled` | viewer | implemented |
+| DELETE | `/api/v1/messages/scheduled/:id` | operator | implemented (pending items only) |
 | GET | `/api/v1/messages` | viewer | planned |
 | POST | `/api/v1/messages/:id/react` | operator | planned |
 | GET | `/api/v1/chats` | viewer | planned |
@@ -78,6 +80,16 @@ creation time and stored hashed - if you lose one, revoke and create a new one.
 | GET/PUT/DELETE | `/api/v1/keys/:id` | admin | implemented |
 | POST | `/api/v1/keys/:id/revoke` | admin | implemented |
 | GET | `/api/v1/audit` | admin | implemented |
+
+## Sending messages
+
+`POST /api/v1/messages` drives the open WhatsApp Web page like a person would: it finds `chat` in the
+chat search (the name must match the chat list exactly), types `text` into the composer and presses a real
+Enter. There is no WhatsApp internal API involved, so it needs the app running, signed in, with no unsent
+draft in the target chat (it refuses to overwrite one). Sends run one at a time. A scheduled item that is
+more than 10 minutes overdue at its time (app was closed) is marked `missed` instead of sent. The same queue
+backs the in-app dialog (`Ctrl+Shift+L`). Selectors are best-effort DOM hooks and need retuning if WhatsApp
+Web's markup changes, like the rest of the bridge.
 
 ## Webhooks
 

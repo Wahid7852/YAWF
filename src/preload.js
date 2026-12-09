@@ -385,20 +385,40 @@ function openChatTitle() {
   return normText(document.querySelector('[data-testid="conversation-info-header-chat-title"]')?.textContent);
 }
 
+// Title of the chat-list row WhatsApp marks selected. The conversation header can differ from the
+// list title (self chat: list "@name(You)", header "@name"), so "is this chat open" checks both.
+function selectedRowTitle() {
+  const row = Array.from(document.querySelectorAll('#pane-side [role="row"]')).find((r) => r.querySelector('[aria-selected="true"]'));
+  return normText(row?.querySelector('[data-testid="cell-frame-title"]')?.textContent);
+}
+
+function chatIsOpen(chat) {
+  const want = normText(chat);
+  return openChatTitle() === want || selectedRowTitle() === want;
+}
+
 function openChatTitleRaw() {
   return (document.querySelector('[data-testid="conversation-info-header-chat-title"]')?.textContent || '').trim();
 }
 
-function insertLines(text) {
-  text.split('\n').forEach((line, i) => {
-    if (i > 0) document.execCommand('insertLineBreak');
-    if (line) document.execCommand('insertText', false, line);
-  });
+// The composer (a Lexical editor) honours execCommand('insertText') but ignores it for newlines and
+// deletes, so those go out as real key events via main. Brief sleeps let it commit each one.
+async function pressKey(key, mods = {}) {
+  ipcRenderer.send('simulate-key', { key, ...mods });
+  await sleep(35);
+}
+
+async function insertLines(text) {
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    if (i > 0) await pressKey('Enter', { shift: true });
+    if (lines[i]) document.execCommand('insertText', false, lines[i]);
+  }
 }
 
 async function sendMessage({ chat, text }) {
   if (!document.querySelector('#pane-side')) throw new Error('WhatsApp is not signed in');
-  if (openChatTitle() !== normText(chat)) {
+  if (!chatIsOpen(chat)) {
     const search = document.querySelector('[aria-label="Search or start a new chat"]');
     if (!search) throw new Error('chat search box not found');
     search.focus();
@@ -415,15 +435,15 @@ async function sendMessage({ chat, text }) {
       throw new Error(`chat "${chat}" not found`);
     }
     simulateClickOn(row);
-    if (!(await waitFor(() => openChatTitle() === normText(chat)))) throw new Error(`could not open chat "${chat}"`);
+    if (!(await waitFor(() => chatIsOpen(chat)))) throw new Error(`could not open chat "${chat}"`);
   }
   const composer = await waitFor(getComposer);
   if (!composer) throw new Error('composer not found');
   composer.focus();
   if (composer.textContent.trim()) throw new Error('composer already holds a draft, not overwriting it');
-  insertLines(text);
+  await insertLines(text);
   await sleep(200);
-  ipcRenderer.send('simulate-key', { key: 'Enter', ctrl: !!cachedSettings.ctrlEnterToSend });
+  await pressKey('Enter', { ctrl: !!cachedSettings.ctrlEnterToSend });
   if (!(await waitFor(() => !composer.textContent.trim(), 4000))) throw new Error('send not confirmed (composer still has text)');
 }
 
@@ -449,9 +469,11 @@ function tryExpandSnippet(e) {
   if (!m || !Object.hasOwn(map, m[1])) return false;
   e.preventDefault();
   e.stopPropagation();
-  for (let i = 0; i <= m[1].length; i += 1) sel.modify('extend', 'backward', 'character');
-  document.execCommand('delete');
-  insertLines(map[m[1]]);
+  const trigger = m[1];
+  (async () => {
+    for (let i = 0; i <= trigger.length; i += 1) await pressKey('Backspace');
+    await insertLines(map[trigger]);
+  })();
   return true;
 }
 
