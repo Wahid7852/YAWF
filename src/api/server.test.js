@@ -208,3 +208,24 @@ test('loopback-bound API rejects a foreign Host header (DNS rebinding)', async (
     await server.stop();
   }
 });
+
+test('malformed webhook and key payloads are rejected with 400, never stored', async () => {
+  const { server, apiKeyStore, webhookStore, baseUrl } = await startTestServer();
+  try {
+    const { rawKey } = apiKeyStore.create({ name: 'admin', role: 'admin' });
+    const headers = { 'X-API-Key': rawKey, 'Content-Type': 'application/json' };
+    const post = (path, body) => fetch(`${baseUrl}/api/v1${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+    assert.equal((await post('/webhooks', { url: 'ftp://x', secret: 's' })).status, 400);
+    assert.equal((await post('/webhooks', { url: 'http://x', secret: 's', events: 5 })).status, 400);
+    assert.equal((await post('/keys', { name: 'k', allowedIps: '127.0.0.1' })).status, 400);
+    assert.equal((await post('/keys', { name: 'k', allowedIps: ['::1'] })).status, 400);
+    assert.equal(webhookStore.list().length, 0);
+    const good = await post('/keys', { name: 'k', role: 'viewer', allowedIps: ['127.0.0.0/8'] });
+    assert.equal(good.status, 201);
+    const hook = await (await post('/webhooks', { url: 'http://x', secret: 's', events: ['*'] })).json();
+    const put = await fetch(`${baseUrl}/api/v1/webhooks/${hook.webhook.id}`, { method: 'PUT', headers, body: JSON.stringify({ events: 'x' }) });
+    assert.equal(put.status, 400);
+  } finally {
+    await server.stop();
+  }
+});

@@ -578,7 +578,12 @@ function registerIpc() {
     if (msg.type === 'session.status') {
       bridgeSessionState = data.state;
     } else {
-      webhookDispatcher.dispatch(msg.type, data);
+      try {
+        webhookDispatcher.dispatch(msg.type, data);
+      } catch (err) {
+        // One bad webhook record must never become an uncaught main-process exception.
+        console.error('[YAWF] webhook dispatch failed:', err.message);
+      }
     }
   });
   handleTrusted('clipboard:read-image', () => {

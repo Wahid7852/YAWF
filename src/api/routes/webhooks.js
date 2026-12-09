@@ -29,9 +29,13 @@ function webhooksRouter(apiKeyStore, webhookStore, dispatcher) {
   });
 
   router.put('/:id', (req, res) => {
-    const hook = webhookStore.update(req.params.id, req.body || {});
-    if (!hook) return res.status(404).json({ error: 'webhook not found' });
-    res.json({ webhook: hook });
+    try {
+      const hook = webhookStore.update(req.params.id, req.body || {});
+      if (!hook) return res.status(404).json({ error: 'webhook not found' });
+      res.json({ webhook: hook });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
   });
 
   router.delete('/:id', (req, res) => {

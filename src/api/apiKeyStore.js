@@ -8,6 +8,20 @@ const { writeJsonAtomic, debounce } = require('../jsonFile');
 const ROLES = ['viewer', 'operator', 'admin'];
 const KEY_PREFIX = 'yawf_k1_';
 
+const IP_OR_CIDR = /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/;
+
+/** Throws for any provided field with the wrong shape; undefined fields are skipped. */
+function validateMeta({ name, allowedIps, expiresAt }) {
+  if (name !== undefined && (typeof name !== 'string' || name.length > 100)) throw new Error('name must be a string up to 100 chars');
+  // IPv4 only: auth.js cannot match IPv6, so accepting an IPv6 entry would silently never match.
+  if (allowedIps !== undefined && !(Array.isArray(allowedIps) && allowedIps.every((ip) => typeof ip === 'string' && IP_OR_CIDR.test(ip)))) {
+    throw new Error('allowedIps must be an array of IPv4 addresses or CIDRs');
+  }
+  if (expiresAt !== undefined && expiresAt !== null && (typeof expiresAt !== 'string' || Number.isNaN(Date.parse(expiresAt)))) {
+    throw new Error('expiresAt must be null or an ISO date string');
+  }
+}
+
 function hashKey(rawKey) {
   return crypto.createHash('sha256').update(rawKey).digest('hex');
 }
@@ -52,6 +66,7 @@ class ApiKeyStore {
 
   /** Returns { record, rawKey } - rawKey is never persisted and only available here. */
   create({ name, role = 'operator', allowedIps = [], expiresAt = null }) {
+    validateMeta({ name, allowedIps, expiresAt });
     if (!ROLES.includes(role)) throw new Error(`Invalid role "${role}": must be one of ${ROLES.join(', ')}`);
     const rawKey = generateRawKey();
     const record = {
@@ -77,6 +92,7 @@ class ApiKeyStore {
   update(id, { name, allowedIps, expiresAt } = {}) {
     const record = this._data.find((k) => k.id === id);
     if (!record) return null;
+    validateMeta({ name, allowedIps, expiresAt });
     if (name !== undefined) record.name = name;
     if (allowedIps !== undefined) record.allowedIps = allowedIps;
     if (expiresAt !== undefined) record.expiresAt = expiresAt;

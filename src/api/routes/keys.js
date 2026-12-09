@@ -16,9 +16,13 @@ function keysRouter(apiKeyStore) {
     if (role && !ROLES.includes(role)) {
       return res.status(400).json({ error: `role must be one of ${ROLES.join(', ')}` });
     }
-    const { record, rawKey } = apiKeyStore.create({ name, role, allowedIps, expiresAt });
-    // rawKey is shown exactly once - it is never retrievable again after this response.
-    res.status(201).json({ key: record, apiKey: rawKey });
+    try {
+      const { record, rawKey } = apiKeyStore.create({ name, role, allowedIps, expiresAt });
+      // rawKey is shown exactly once - it is never retrievable again after this response.
+      res.status(201).json({ key: record, apiKey: rawKey });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
   });
 
   router.get('/:id', (req, res) => {
@@ -29,9 +33,13 @@ function keysRouter(apiKeyStore) {
 
   router.put('/:id', (req, res) => {
     const { name, allowedIps, expiresAt } = req.body || {};
-    const record = apiKeyStore.update(req.params.id, { name, allowedIps, expiresAt });
-    if (!record) return res.status(404).json({ error: 'key not found' });
-    res.json({ key: record });
+    try {
+      const record = apiKeyStore.update(req.params.id, { name, allowedIps, expiresAt });
+      if (!record) return res.status(404).json({ error: 'key not found' });
+      res.json({ key: record });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
   });
 
   router.delete('/:id', (req, res) => {
