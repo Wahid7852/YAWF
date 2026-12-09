@@ -7,3 +7,7 @@ dist/
 # IDE folders
 .idea/
 .vscode/
+
+# stray captures (HAR dumps contain session cookies)
+*.har
+network.txt
