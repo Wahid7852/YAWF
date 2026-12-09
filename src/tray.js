@@ -20,6 +20,13 @@ function loadIcon(iconDir, attention) {
   return img;
 }
 
+const iconCache = new Map();
+function cachedIcon(iconDir, attention) {
+  const key = attention ? 'attention' : 'normal';
+  if (!iconCache.has(key)) iconCache.set(key, loadIcon(iconDir, attention));
+  return iconCache.get(key);
+}
+
 function createTray({
   iconDir,
   t,
@@ -35,7 +42,7 @@ function createTray({
   onQuit,
   isWindowVisible,
 }) {
-  const tray = new Tray(loadIcon(iconDir, false));
+  const tray = new Tray(cachedIcon(iconDir, false));
   tray.setToolTip('YAWF');
 
   let unread = 0;
@@ -66,9 +73,10 @@ function createTray({
   }
 
   function setUnreadCount(count) {
+    const wasAttention = unread > 0;
     unread = count;
     try {
-      tray.setImage(loadIcon(iconDir, count > 0));
+      if (wasAttention !== count > 0) tray.setImage(cachedIcon(iconDir, count > 0));
     } catch (err) {
       console.error('[YAWF]', err.message);
     }
