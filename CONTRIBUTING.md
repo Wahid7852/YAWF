@@ -77,20 +77,9 @@ confirmed to move keyboard focus to the main chat-list search box and the
 in-chat search box respectively (`document.activeElement`'s accessible label
 checked before/after, not just that no error was thrown).
 
-First implementation tracked the current chat by matching the open
-conversation's title text against chat-list row titles - this looked
-plausible reading the code but broke immediately under real testing (repeated
-`Alt+Down` kept landing on the same or a wrong chat). Second attempt stored a
-direct reference to the clicked row element - also broke, because WhatsApp
-Web recycles chat-list row DOM nodes on re-render even when the same chat
-stays in the same visual position, silently invalidating the stored
-reference within about a second. What actually works: tracking a plain
-integer index into the position-sorted, currently-rendered row list,
-resynced from scratch whenever the user clicks a chat directly. Neither
-failure mode was something a code read would have caught - both needed a
-real account and repeated key presses to surface.
+Three earlier designs failed under real testing: matching the open chat's title against row titles, storing a row element reference, and tracking an integer index (WhatsApp recycles and re-orders the virtualized rows, so each drifted). Two further bugs only showed up live: clicks missed whenever page zoom was not 100% (`sendInputEvent` takes DIP, `getBoundingClientRect` gives CSS px, so main now multiplies by the zoom factor), and rows partly clipped by the pane edge made scroll-into-view chase a sub-pixel gap forever. What works now: no state between presses. Each press finds the row whose cell has `aria-selected="true"`, takes its neighbour in on-screen order, scrolls the pane first if that row is clipped, waits for the list to settle, re-resolves, then clicks. Verified over CDP against a real account: 16 consecutive Alt+Down and 12 Alt+Up each opened the next/previous distinct chat, across list scrolling and from a state with no chat selected.
 
-Not yet exercised live: edge scrolling (past the rendered window it scrolls the chat list and retries once) and aria-selected current-chat detection (index fallback if WhatsApp drops that attribute), and non-English UI languages for the
+Not yet exercised live: the end-of-rendered-window edge (it scrolls to render more and retries) and non-English UI languages for the
 `aria-label`-based selectors these shortcuts rely on (`Search`, `Search or
 start a new chat`).
 

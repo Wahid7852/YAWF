@@ -284,57 +284,61 @@ function sortedChatRows() {
     .sort((a, b) => a.top - b.top);
 }
 
-// Tracks position by INDEX into the currently-rendered, position-sorted row
-// list, not by DOM element reference or title text - both turned out
-// unreliable in practice (confirmed by hand): WhatsApp Web recycles chat-list
-// row elements on re-render even when the same chat stays in the same visual
-// position, which invalidates a stored element reference within a second or
-// two; and matching by title text kept landing on the same/wrong chat since
-// it's ambiguous which occurrence of a re-rendered row to trust. An index is
-// stable as long as the list itself doesn't reorder between key presses -
-// resynced from the actual click position whenever the user clicks a chat
-// directly, so it doesn't drift out of sync with manual clicking.
-let yawfCurrentChatIndex = -1;
-document.addEventListener(
-  'click',
-  (e) => {
-    const row = e.target.closest && e.target.closest('#pane-side [role="row"]');
-    if (!row) return;
-    yawfCurrentChatIndex = sortedChatRows().findIndex((r) => r.row === row);
-  },
-  true
-);
-
-// Alt+Up/Alt+Down: move to the previous/next chat and open it. The current
-// chat is the row WhatsApp marks selected (aria-selected), so it stays right
-// after reorders and on the first press; the tracked index is only a fallback.
-// At the edge of the rendered (virtualized) list it scrolls the pane to load
-// more, then retries once.
-function currentChatIndex(rows) {
-  const sel = rows.findIndex((r) => r.row.matches('[aria-selected="true"]') || r.row.querySelector('[aria-selected="true"]'));
-  return sel >= 0 ? sel : yawfCurrentChatIndex;
+// Alt+Up/Alt+Down: open the previous/next chat in the list.
+// WhatsApp virtualizes the chat list: rows are absolutely positioned, recycled on
+// every scroll, and overscan rows sit outside the visible pane. So nothing is
+// remembered between presses. Each step re-reads the DOM: the current chat is the
+// row marked aria-selected, the target is its neighbour in on-screen order, and
+// the pane is scrolled FIRST (then re-resolved after it settles) so the click
+// lands on the row actually drawn there, not on one recycled into that spot.
+function chatPane() {
+  return document.getElementById('pane-side');
 }
 
-function navigateChat(direction, retry = true) {
+function navigateChat(direction, attempt = 0) {
+  const pane = chatPane();
+  if (!pane || attempt > 4) return;
+  // Visible band = the pane clipped to the viewport (the pane can extend past the window edge).
+  const pr = pane.getBoundingClientRect();
+  const paneRect = { top: Math.max(pr.top, 0), bottom: Math.min(pr.bottom, window.innerHeight) };
   const rows = sortedChatRows();
-  if (rows.length === 0) return;
-  const cur = currentChatIndex(rows);
-  const target = cur < 0 ? (direction > 0 ? 0 : rows.length - 1) : cur + direction;
+  const selected = rows.findIndex((r) => r.row.querySelector('[aria-selected="true"]'));
+  let target;
+  if (selected >= 0) {
+    target = selected + direction;
+  } else {
+    // No chat open yet (or it is far out of the rendered window): start from the visible edge.
+    // Fully visible rows only: picking a half-visible one makes the scroll-into-view below chase the edge.
+    const visible = rows
+      .map((r, i) => i)
+      .filter((i) => rows[i].top >= paneRect.top && rows[i].row.getBoundingClientRect().bottom <= paneRect.bottom);
+    target = direction > 0 ? visible[0] : visible[visible.length - 1];
+  }
+  if (target === undefined) return;
+
   if (target < 0 || target >= rows.length) {
-    const pane = document.getElementById('pane-side');
-    const scroller = pane && [pane, ...pane.querySelectorAll('*')].find((el) => el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(window.getComputedStyle(el).overflowY));
-    if (!retry || !scroller) return;
-    const before = scroller.scrollTop;
-    scroller.scrollTop += direction * scroller.clientHeight * 0.8;
-    if (scroller.scrollTop === before) return; // true end of list
-    setTimeout(() => navigateChat(direction, false), 250);
+    // Edge of the rendered window: scroll to render more, then retry.
+    const before = pane.scrollTop;
+    pane.scrollTop += direction * pane.clientHeight * 0.8;
+    if (pane.scrollTop === before) return; // true end of the list
+    setTimeout(() => navigateChat(direction, attempt + 1), 200);
     return;
   }
-  yawfCurrentChatIndex = target;
-  const el = rows[target].row;
-  el.scrollIntoView({ block: 'nearest' });
-  // let the scroll settle so the click lands on the row, not under the header
-  window.requestAnimationFrame(() => simulateClickOn(el));
+
+  const rect = rows[target].row.getBoundingClientRect();
+  // Scroll only if the row is clipped by more than a sliver, and then by enough
+  // (+margin) that the scroll actually moves: sub-pixel scrollTop changes get
+  // rounded away and would loop forever.
+  const margin = 8;
+  let delta = 0;
+  if (rect.top < paneRect.top - 2) delta = rect.top - paneRect.top - margin;
+  else if (rect.bottom > paneRect.bottom + 2) delta = rect.bottom - paneRect.bottom + margin;
+  if (delta !== 0) {
+    pane.scrollTop += delta;
+    setTimeout(() => navigateChat(direction, attempt + 1), 150);
+    return;
+  }
+  simulateClickOn(rows[target].row);
 }
 
 // Ctrl+F: focus the main chat-list search box.
