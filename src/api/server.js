@@ -10,6 +10,8 @@ const { auditRouter } = require('./routes/audit');
 const { webhooksRouter } = require('./routes/webhooks');
 const { sessionRouter } = require('./routes/session');
 
+const LOOPBACK = ['127.0.0.1', 'localhost', '::1'];
+
 /** Rate-limit bucket: the key's id if the presented key is valid, else the client IP.
  * Never the presented key itself - bucketing on unverified input lets a caller
  * mint a fresh bucket (and a fresh allowance) per guess. */
@@ -67,6 +69,15 @@ function auditAndRateLimit(apiKeyStore, auditLog, limiter, { logBodies }) {
  */
 function createApiServer({ settings, apiKeyStore, auditLog, webhookStore, dispatcher, getBridgeClient = () => null }) {
   const app = express();
+  // DNS-rebinding guard: when bound to loopback, only answer requests addressed to a
+  // loopback name, so a web page can't reach the API through a hostname it controls.
+  if (LOOPBACK.includes(settings.get('apiBindAddress'))) {
+    app.use((req, res, next) => {
+      const host = (req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+      if (!LOOPBACK.includes(host)) return res.status(421).json({ error: 'unexpected Host header' });
+      next();
+    });
+  }
   app.use(express.json({ limit: '100kb' }));
 
   const generalLimiter = new RateLimiter({ limit: settings.get('apiRateLimitPerMin'), windowMs: 60_000 });
