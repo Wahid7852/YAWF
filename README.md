@@ -60,6 +60,8 @@ npm start
 
 ### Privacy
 
+See the [YAWF privacy policy](PRIVACY.md) for data storage, sharing, and deletion.
+
 - App lock: passphrase overlay on launch, on idle, on hide/minimize, or on `Ctrl+L`. Wrong guesses are throttled
 - Blur mode: chat names, previews, avatars and messages blur until hovered
 - Optional blur of the whole window while it is not focused

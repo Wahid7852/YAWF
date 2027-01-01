@@ -1,6 +1,6 @@
 # winget
 
-Manifest for `winget install Wahid7852.YAWF`. Not submitted yet.
+Manifests for `winget install Wahid7852.YAWF`. Version 3.2.0 was submitted in [winget-pkgs #469932](https://github.com/microsoft/winget-pkgs/pull/469932).
 
 Per release: copy the version dir, bump `PackageVersion` and the URLs, set
 `InstallerSha256` to `sha256sum YAWF-Setup-X.Y.Z.exe` (uppercase), then
