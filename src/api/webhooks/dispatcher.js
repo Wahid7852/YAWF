@@ -20,12 +20,14 @@ function sign(secret, body) {
  * which is an accepted limitation for a single-user desktop app.
  */
 class WebhookDispatcher {
-  constructor({ webhookStore, fetchImpl = globalThis.fetch, backoffMs = DEFAULT_BACKOFF_MS, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+  constructor({ webhookStore, fetchImpl = globalThis.fetch, backoffMs = DEFAULT_BACKOFF_MS, timeoutMs = DEFAULT_TIMEOUT_MS, maxInFlight = 20 }) {
     this._webhookStore = webhookStore;
     this._fetch = fetchImpl;
     this._backoffMs = backoffMs;
     this._timeoutMs = timeoutMs;
     this._pendingTimers = new Set();
+    this._inFlight = 0;
+    this._maxInFlight = maxInFlight;
   }
 
   /** Routes a real event to every active, subscribed, filter-matching webhook. */
@@ -52,6 +54,11 @@ class WebhookDispatcher {
   }
 
   _deliver(webhook, event, attempt) {
+    if (this._inFlight >= this._maxInFlight) {
+      this._webhookStore.recordDelivery(webhook.id, { status: 'failed: delivery capacity exceeded' });
+      return;
+    }
+    this._inFlight += 1;
     const body = JSON.stringify(event);
     // Custom headers first: they must never be able to override the signature or content type.
     const headers = {
@@ -62,7 +69,7 @@ class WebhookDispatcher {
     };
 
     Promise.resolve()
-      .then(() => this._fetch(webhook.url, { method: 'POST', headers, body, signal: AbortSignal.timeout(this._timeoutMs) }))
+      .then(() => this._fetch(webhook.url, { method: 'POST', headers, body, redirect: 'error', signal: AbortSignal.timeout(this._timeoutMs) }))
       .then((res) => {
         if (res.ok) {
           this._webhookStore.recordDelivery(webhook.id, { status: 'delivered' });
@@ -70,7 +77,8 @@ class WebhookDispatcher {
           this._retryOrFail(webhook, event, attempt, `http ${res.status}`);
         }
       })
-      .catch((err) => this._retryOrFail(webhook, event, attempt, err.message));
+      .catch((err) => this._retryOrFail(webhook, event, attempt, err.message))
+      .finally(() => { this._inFlight -= 1; });
   }
 
   _retryOrFail(webhook, event, attempt, reason) {

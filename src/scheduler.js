@@ -17,8 +17,14 @@ class ScheduleStore {
   constructor(userDataDir) {
     this._file = path.join(userDataDir, 'scheduled.json');
     this._items = this._load();
-    // Anything left "sending" died with the last process: it may or may not have gone out.
-    for (const it of this._items) if (it.status === 'sending') Object.assign(it, { status: 'failed', error: 'interrupted' });
+    // An interrupted send may have reached WhatsApp. Keep it out of automatic retries.
+    let recovered = false;
+    for (const it of this._items) {
+      if (it.status !== 'sending') continue;
+      Object.assign(it, { status: 'unknown', error: 'interrupted; check the chat before sending again' });
+      recovered = true;
+    }
+    if (recovered) this._save();
   }
 
   _load() {
@@ -76,12 +82,12 @@ class ScheduleStore {
     return due;
   }
 
-  finish(id, { ok, error }, now = Date.now()) {
+  finish(id, { ok, error, unknown = false }, now = Date.now()) {
     const it = this._items.find((i) => i.id === id);
     if (!it) return;
-    Object.assign(it, { status: ok ? 'sent' : 'failed', finishedAt: now }, ok ? {} : { error: String(error || 'failed') });
+    Object.assign(it, { status: ok ? 'submitted' : unknown ? 'unknown' : 'failed', finishedAt: now }, ok ? {} : { error: String(error || 'failed') });
     this._save();
   }
 }
 
-module.exports = { ScheduleStore, GRACE_MS };
+module.exports = { ScheduleStore, GRACE_MS, MAX_TEXT };

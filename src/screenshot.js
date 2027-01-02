@@ -30,6 +30,15 @@ const TOOLS = [
   { bin: 'import', args: (out) => [out] }, // ImageMagick, prompts for a region via mouse
 ];
 
+function validatePngDimensions(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 24 || !buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) || buf.toString('ascii', 12, 16) !== 'IHDR') {
+    throw new Error('capture is not a PNG');
+  }
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  if (!width || !height || width > 10000 || height > 10000 || width * height > 50_000_000) throw new Error('screenshot dimensions are too large');
+}
+
 function detectTool() {
   // Windows: Snipping Tool via the ms-screenclip: URI, result lands on the clipboard.
   if (process.platform === 'win32') return 'ms-screenclip';
@@ -73,7 +82,11 @@ async function runScreenClip(clipboard, timeoutMs = 60000) {
     const img = clipboard.readImage();
     if (!img.isEmpty()) {
       const png = img.toPNG();
-      if (!png.equals(before)) return png;
+      if (!png.equals(before)) {
+        if (png.length > 20 * 1024 * 1024) throw new Error('screenshot is too large');
+        validatePngDimensions(png);
+        return png;
+      }
     }
   }
   throw new Error('selection cancelled');
@@ -85,18 +98,21 @@ async function captureScreenshot({ clipboard } = {}) {
   if (!tool) return null;
   if (tool === 'ms-screenclip') return runScreenClip(clipboard);
 
-  const outFile = path.join(os.tmpdir(), `yawf-screenshot-${Date.now()}.png`);
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yawf-screenshot-'));
+  const outFile = path.join(tempDir, 'capture.png');
   try {
     if (tool === 'grim-slurp') {
       await runGrimSlurp(outFile);
     } else {
       await runTool(tool, outFile);
     }
+    if (fs.statSync(outFile).size > 20 * 1024 * 1024) throw new Error('screenshot is too large');
     const buf = fs.readFileSync(outFile);
+    validatePngDimensions(buf);
     return buf;
   } finally {
-    fs.unlink(outFile, () => {});
+    fs.rm(tempDir, { recursive: true, force: true }, () => {});
   }
 }
 
-module.exports = { captureScreenshot, detectTool, commandExists };
+module.exports = { captureScreenshot, detectTool, commandExists, validatePngDimensions };

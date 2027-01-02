@@ -16,6 +16,7 @@ class RateLimiter {
   check(key) {
     const now = Date.now();
     if (this._hits.size > 1000) this._sweep(now);
+    if (this._hits.size >= 5000 && !this._hits.has(key)) return { allowed: false, remaining: 0, retryAfterMs: this._windowMs };
     const cutoff = now - this._windowMs;
     const hits = (this._hits.get(key) || []).filter((t) => t > cutoff);
 

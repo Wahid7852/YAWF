@@ -24,6 +24,24 @@ test('sign() computes an HMAC-SHA256 over the exact bytes given', () => {
   assert.equal(sig, expected);
 });
 
+test('delivery rejects redirects and caps concurrent requests', async () => {
+  const store = tempStore();
+  const a = store.create({ url: 'https://a.example', secret: 's', events: ['message.received'] });
+  const b = store.create({ url: 'https://b.example', secret: 's', events: ['message.received'] });
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  const seen = [];
+  const dispatcher = new WebhookDispatcher({ webhookStore: store, maxInFlight: 1, fetchImpl: async (_url, opts) => { seen.push(opts); await pending; return { ok: true }; } });
+  dispatcher.dispatch('message.received', {});
+  await sleep(5);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].redirect, 'error');
+  assert.match(store.get(b.id).lastStatus, /capacity exceeded/);
+  release();
+  await sleep(5);
+  assert.equal(store.get(a.id).lastStatus, 'delivered');
+});
+
 test('dispatch() delivers to a matching, subscribed, active webhook with a correct signature header', async () => {
   const store = tempStore();
   const hook = store.create({ url: 'https://example.com/hook', secret: 's3cr3t', events: ['message.received'] });

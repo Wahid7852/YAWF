@@ -30,6 +30,12 @@ test('append() emits an "entry" event for live-tail consumers', () => {
   assert.equal(seen.path, '/api/v1/health');
 });
 
+test('appendAsync() preserves order without blocking the response path', async () => {
+  const log = new AuditLog(tempDir());
+  await Promise.all([log.appendAsync({ n: 1 }), log.appendAsync({ n: 2 })]);
+  assert.deepEqual(log.read().map((entry) => entry.n), [2, 1]);
+});
+
 test('read() respects limit', () => {
   const log = new AuditLog(tempDir());
   for (let i = 0; i < 5; i++) log.append({ i });

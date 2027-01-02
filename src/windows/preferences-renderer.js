@@ -25,6 +25,17 @@ async function init() {
   }
 
   const snippets = document.getElementById('snippets');
+  document.getElementById('makeDefault').addEventListener('click', async () => {
+    const status = document.getElementById('defaultBrowserStatus');
+    try {
+      const result = await window.yawf.makeDefault();
+      status.textContent = result.needsManualSelection
+        ? dict['prefs.links.manual']
+        : dict['prefs.links.enabled'].replace('{browser}', result.browser);
+    } catch (err) {
+      status.textContent = String(err.message || err);
+    }
+  });
   snippets.value = settings.snippets || '';
   snippets.addEventListener('change', () => window.yawf.setSetting('snippets', snippets.value));
 

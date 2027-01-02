@@ -7,6 +7,7 @@ const { writeJsonAtomic, debounce } = require('../../jsonFile');
 
 const RETRY_COUNT_MIN = 0;
 const RETRY_COUNT_MAX = 5;
+const RESERVED_HEADERS = new Set(['host', 'content-type', 'content-length', 'x-yawf-signature', 'x-yawf-event']);
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -20,7 +21,9 @@ function validateFields({ url, events, secret, headers, filters, retryCount, act
     } catch {
       throw new Error('webhook url must be a valid URL');
     }
-    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('webhook url must be http or https');
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+    if (parsed.protocol !== 'https:' && !(local && parsed.protocol === 'http:')) throw new Error('webhook url must use https (http is allowed on loopback)');
+    if (parsed.username || parsed.password) throw new Error('webhook url cannot include credentials');
   }
   if (events !== undefined && !(Array.isArray(events) && events.every((e) => typeof e === 'string'))) {
     throw new Error('events must be an array of strings');
@@ -28,6 +31,9 @@ function validateFields({ url, events, secret, headers, filters, retryCount, act
   if (secret !== undefined && (typeof secret !== 'string' || !secret)) throw new Error('webhook secret must be a non-empty string');
   if (headers !== undefined && !(isPlainObject(headers) && Object.values(headers).every((v) => typeof v === 'string'))) {
     throw new Error('headers must be an object of strings');
+  }
+  if (headers !== undefined && Object.keys(headers).some((name) => !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) || RESERVED_HEADERS.has(name.toLowerCase()))) {
+    throw new Error('webhook headers contain a reserved or invalid name');
   }
   if (filters !== undefined && !(isPlainObject(filters) && (filters.conditions === undefined || (Array.isArray(filters.conditions) && filters.conditions.every(isPlainObject))))) {
     throw new Error('filters must be { conditions: [objects] }');

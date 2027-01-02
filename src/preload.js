@@ -424,11 +424,13 @@ async function sendMessage({ chat, text }) {
     search.focus();
     document.execCommand('selectAll');
     document.execCommand('insertText', false, chat);
-    const row = await waitFor(() =>
-      Array.from(document.querySelectorAll('#pane-side [role="row"]')).find(
+    const row = await waitFor(() => {
+      const matches = Array.from(document.querySelectorAll('#pane-side [role="row"]')).filter(
         (r) => normText(r.querySelector('[data-testid="cell-frame-title"]')?.textContent) === normText(chat),
-      ),
-    );
+      );
+      if (matches.length > 1) throw new Error(`multiple chats named "${chat}"; choose a unique chat`);
+      return matches[0];
+    });
     if (!row) {
       document.execCommand('selectAll');
       document.execCommand('delete');
@@ -440,6 +442,7 @@ async function sendMessage({ chat, text }) {
   const composer = await waitFor(getComposer);
   if (!composer) throw new Error('composer not found');
   composer.focus();
+  if (!chatIsOpen(chat)) throw new Error(`chat changed before sending to "${chat}"`);
   if (composer.textContent.trim()) throw new Error('composer already holds a draft, not overwriting it');
   await insertLines(text);
   await sleep(200);
@@ -666,7 +669,25 @@ document.addEventListener(EVT_RESULT, (e) => {
   ipcRenderer.send(IPC_RESULT, e.detail);
 });
 document.addEventListener(EVT_PUSH, (e) => {
-  ipcRenderer.send(IPC_EVENT, e.detail);
+  const msg = e.detail;
+  if (!msg || typeof msg !== 'object') return;
+  if (typeof msg.token !== 'string' || msg.token.length !== 32) return;
+  if (msg.type === 'session.status') {
+    if (!['CONNECTED', 'PAIRING', 'LOADING'].includes(msg.data?.state)) return;
+    ipcRenderer.send(IPC_EVENT, { type: msg.type, data: { state: msg.data.state }, token: msg.token });
+    return;
+  }
+  if (msg.type !== 'message.received') return;
+  const data = msg.data;
+  if (!data || typeof data.body !== 'string' || data.body.length > 16_384 || typeof data.id !== 'string' || data.id.length > 256) return;
+  ipcRenderer.send(IPC_EVENT, {
+    type: msg.type, token: msg.token,
+    data: {
+      id: data.id, body: data.body, fromMe: data.fromMe, hasMedia: data.hasMedia,
+      time: data.time, sender: data.sender, recipient: data.recipient,
+      isGroup: data.isGroup, mentions: data.mentions,
+    },
+  });
 });
 
 // In-page crash detection: WhatsApp Web sometimes shows its own "something went

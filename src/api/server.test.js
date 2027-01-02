@@ -111,8 +111,9 @@ test('requests are recorded in the audit log, including status and keyId once au
   try {
     const { record, rawKey } = apiKeyStore.create({ name: 'admin', role: 'admin' });
     await fetch(`${baseUrl}/api/v1/keys`, { headers: { 'X-API-Key': rawKey } });
-    // res.on('finish') is async relative to fetch() resolving - give it a tick.
+    // The response finishes before its queued audit write.
     await new Promise((resolve) => setImmediate(resolve));
+    await auditLog._writeQueue;
     const entries = auditLog.read();
     const entry = entries.find((e) => e.path === '/api/v1/keys');
     assert.ok(entry);
@@ -209,6 +210,16 @@ test('loopback-bound API rejects a foreign Host header (DNS rebinding)', async (
   }
 });
 
+test('local API rejects a foreign browser Origin', async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const response = await fetch(`${baseUrl}/api/v1/health`, { headers: { Origin: 'https://evil.example' } });
+    assert.equal(response.status, 403);
+  } finally {
+    await server.stop();
+  }
+});
+
 test('malformed webhook and key payloads are rejected with 400, never stored', async () => {
   const { server, apiKeyStore, webhookStore, baseUrl } = await startTestServer();
   try {
@@ -222,7 +233,7 @@ test('malformed webhook and key payloads are rejected with 400, never stored', a
     assert.equal(webhookStore.list().length, 0);
     const good = await post('/keys', { name: 'k', role: 'viewer', allowedIps: ['127.0.0.0/8'] });
     assert.equal(good.status, 201);
-    const hook = await (await post('/webhooks', { url: 'http://x', secret: 's', events: ['*'] })).json();
+    const hook = await (await post('/webhooks', { url: 'https://x', secret: 's', events: ['*'] })).json();
     const put = await fetch(`${baseUrl}/api/v1/webhooks/${hook.webhook.id}`, { method: 'PUT', headers, body: JSON.stringify({ events: 'x' }) });
     assert.equal(put.status, 400);
   } finally {

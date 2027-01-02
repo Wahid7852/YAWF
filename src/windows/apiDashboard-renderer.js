@@ -19,7 +19,7 @@ async function refreshStatus() {
   } else if (status.running) {
     hint.textContent = `${t('apiDashboard.status.listening', 'Listening on')} ${status.bindAddress}:${status.port}`;
   } else {
-    hint.textContent = t('apiDashboard.status.failed', 'Enabled but not running - check the port is free');
+    hint.textContent = status.error || t('apiDashboard.status.failed', 'Enabled but not running - check the port is free');
   }
 }
 

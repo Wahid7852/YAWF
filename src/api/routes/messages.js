@@ -3,6 +3,7 @@
 const express = require('express');
 const { requireAuth } = require('../auth');
 const { rateLimitMiddleware } = require('../rateLimit');
+const { MAX_TEXT } = require('../../scheduler');
 
 /**
  * POST /messages { chat, text, sendAt? }: send now, or schedule when sendAt (ms epoch or ISO string)
@@ -24,11 +25,11 @@ function messagesRouter(apiKeyStore, messageLimiter, getSender) {
         const item = sender.scheduleStore.add({ chat, text, sendAt: when });
         return res.status(202).json({ scheduled: item });
       }
-      if (typeof chat !== 'string' || !chat.trim() || typeof text !== 'string' || !text.trim()) {
+      if (typeof chat !== 'string' || !chat.trim() || chat.length > 200 || typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) {
         return res.status(400).json({ error: 'chat and text are required' });
       }
       await sender.send({ chat: chat.trim(), text });
-      res.json({ sent: true });
+      res.json({ submitted: true });
     } catch (err) {
       const bad = /must be|required/.test(err.message);
       res.status(bad ? 400 : 502).json({ error: err.message });

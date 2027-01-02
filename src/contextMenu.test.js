@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { buildTemplate } = require('./contextMenu');
+const { buildTemplate, attachContextMenu } = require('./contextMenu');
 
 const t = (k) => k;
 const noop = {};
@@ -29,4 +29,19 @@ test('editable misspelling: suggestions first, capped at 5, then dictionary and 
 test('only http(s) links get link items', () => {
   assert.ok(labels(buildTemplate({ linkURL: 'https://a.b' }, t, noop)).includes('ctx.openLink'));
   assert.deepEqual(buildTemplate({ linkURL: 'javascript:alert(1)' }, t, noop), []);
+});
+
+test('context-menu Open link uses the app link router', () => {
+  let handler;
+  let menu;
+  const opened = [];
+  const win = { webContents: { on: (_event, callback) => { handler = callback; } } };
+  attachContextMenu(win, t, {
+    Menu: { buildFromTemplate: (template) => { menu = template; return { popup: () => {} }; } },
+    clipboard: { writeText: () => {} },
+    openLink: (url) => opened.push(url),
+  });
+  handler({}, { linkURL: 'https://chat.whatsapp.com/AbC123' });
+  menu.find((item) => item.label === 'ctx.openLink').click();
+  assert.deepEqual(opened, ['https://chat.whatsapp.com/AbC123']);
 });

@@ -29,14 +29,14 @@ function buildTemplate(params, t, { replaceMisspelling, addToDictionary, copyLin
   return items;
 }
 
-function attachContextMenu(win, t, { Menu, shell, clipboard }) {
+function attachContextMenu(win, t, { Menu, clipboard, openLink }) {
   win.webContents.on('context-menu', (_e, params) => {
     const wc = win.webContents;
     const template = buildTemplate(params, t, {
       replaceMisspelling: (s) => wc.replaceMisspelling(s),
       addToDictionary: (w) => wc.session.addWordToSpellCheckerDictionary(w),
       copyLink: (u) => clipboard.writeText(u),
-      openLink: (u) => shell.openExternal(u),
+      openLink,
     });
     if (template.length) Menu.buildFromTemplate(template).popup({ window: win });
   });

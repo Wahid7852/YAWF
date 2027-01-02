@@ -32,7 +32,7 @@ function auditAndRateLimit(apiKeyStore, auditLog, limiter, { logBodies }) {
     const { allowed, retryAfterMs } = limiter.check(bucketKeyFor(req, apiKeyStore));
 
     res.on('finish', () => {
-      auditLog.append({
+      auditLog.appendAsync({
         keyId: req.apiKey?.id || null,
         keyPrefix: req.apiKey?.keyPrefix || null,
         role: req.apiKey?.role || null,
@@ -42,7 +42,7 @@ function auditAndRateLimit(apiKeyStore, auditLog, limiter, { logBodies }) {
         ip: normalizeIp(req.ip),
         durationMs: Date.now() - start,
         ...(logBodies && req.body && Object.keys(req.body).length ? { body: req.body } : {}),
-      });
+      }).catch((err) => console.error('[YAWF] audit log write failed:', err.message));
     });
 
     if (!allowed) {
@@ -79,6 +79,13 @@ function createApiServer({ settings, apiKeyStore, auditLog, webhookStore, dispat
       next();
     });
   }
+  app.use((req, res, next) => {
+    const origin = req.get('origin');
+    if (!origin) return next();
+    const expected = `http://${settings.get('apiBindAddress')}:${settings.get('apiPort')}`;
+    if (origin !== expected) return res.status(403).json({ error: 'unexpected Origin header' });
+    next();
+  });
   app.use(express.json({ limit: '100kb' }));
 
   const generalLimiter = new RateLimiter({ limit: settings.get('apiRateLimitPerMin'), windowMs: 60_000 });

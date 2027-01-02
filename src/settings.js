@@ -25,12 +25,30 @@ const DEFAULTS = {
   apiRateLimitPerMin: 60,
   apiMessageRateLimitPerMin: 20,
   apiAuditLogBodies: false,
+  externalBrowserDesktopId: '',
+  externalBrowserPath: '',
+};
+
+const VALIDATORS = {
+  idleReloadHours: (v) => Number.isInteger(v) && v >= 0 && v <= 24,
+  zoomFactor: (v) => Number.isFinite(v) && v >= 0.5 && v <= 3,
+  appLockIdleMinutes: (v) => Number.isInteger(v) && v >= 0 && v <= 240,
+  apiPort: (v) => Number.isInteger(v) && v >= 1 && v <= 65535,
+  apiBindAddress: (v) => typeof v === 'string' && v.length > 0 && v.length <= 255,
+  apiRateLimitPerMin: (v) => Number.isInteger(v) && v >= 1 && v <= 10000,
+  apiMessageRateLimitPerMin: (v) => Number.isInteger(v) && v >= 1 && v <= 1000,
+  snippets: (v) => typeof v === 'string' && v.length <= 100000,
+  windowState: (v) => v === null || (typeof v === 'object' && !Array.isArray(v) &&
+    [v.x, v.y, v.width, v.height].every(Number.isFinite) && v.width >= 100 && v.height >= 100 && typeof v.maximized === 'boolean'),
 };
 
 class Settings {
   constructor(userDataDir) {
     this._file = path.join(userDataDir, 'settings.json');
-    this._data = { ...DEFAULTS, ...this._load() };
+    this._data = { ...DEFAULTS };
+    for (const [key, value] of Object.entries(this._load() || {})) {
+      try { this._validate(key, value); this._data[key] = value; } catch { /* use default */ }
+    }
   }
 
   _load() {
@@ -55,11 +73,17 @@ class Settings {
   }
 
   set(key, value) {
-    if (!(key in DEFAULTS)) throw new Error(`unknown setting "${key}"`);
-    if (typeof value === 'number' && !Number.isFinite(value)) throw new Error(`setting "${key}" must be finite`);
-    if (value !== null && DEFAULTS[key] !== null && typeof value !== typeof DEFAULTS[key]) throw new Error(`setting "${key}" must be a ${typeof DEFAULTS[key]}`);
+    this._validate(key, value);
     this._data[key] = value;
     this._save();
+  }
+
+  _validate(key, value) {
+    if (!(key in DEFAULTS)) throw new Error(`unknown setting "${key}"`);
+    if (typeof value === 'number' && !Number.isFinite(value)) throw new Error(`setting "${key}" must be finite`);
+    if (value === null && DEFAULTS[key] !== null) throw new Error(`setting "${key}" cannot be null`);
+    if (value !== null && DEFAULTS[key] !== null && typeof value !== typeof DEFAULTS[key]) throw new Error(`setting "${key}" must be a ${typeof DEFAULTS[key]}`);
+    if (VALIDATORS[key] && !VALIDATORS[key](value)) throw new Error(`setting "${key}" is out of range`);
   }
 }
 

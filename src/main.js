@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage, Menu, desktopCapturer, screen, WebContentsView, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage, Menu, desktopCapturer, screen, WebContentsView, Notification, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -27,9 +27,12 @@ const { AuditLog } = require('./api/auditLog');
 const { WebhookStore } = require('./api/webhooks/webhookStore');
 const { WebhookDispatcher } = require('./api/webhooks/dispatcher');
 const { BridgeClient } = require('./bridge/client');
+const { whatsappDestination, isWhatsAppWebUrl, WEB_ORIGIN } = require('./whatsappLinks');
+const { registerAsDefault, openInPreviousBrowser } = require('./defaultBrowser');
 const { IPC_CALL, IPC_RESULT, IPC_EVENT, ALLOWED_PUSH_EVENTS } = require('./bridge/protocol');
+const { validateBridgeEvent } = require('./bridge/validateEvent');
 
-const WHATSAPP_URL = 'https://web.whatsapp.com';
+const WHATSAPP_URL = WEB_ORIGIN;
 const ICON_DIR = path.join(__dirname, '..', 'build', 'icons');
 // appData is ~/.config on Linux, %APPDATA% on Windows, ~/Library/Application Support on macOS.
 const USER_CSS_PATH = path.join(app.getPath('appData'), 'yawf', 'user.css');
@@ -144,7 +147,7 @@ let reloadTimer = null;
 let reloadBackoffMs = 2000;
 let idleCheckInterval = null;
 let lastActivity = Date.now();
-let pendingDeepLinkPhone = null;
+let pendingDeepLinkUrl = null;
 let lockView = null; // WebContentsView overlay while the app is locked
 const lockThrottle = new AttemptThrottle();
 
@@ -153,6 +156,8 @@ let auditLog = null;
 let webhookStore = null;
 let webhookDispatcher = null;
 let apiServer = null;
+let apiTransition = Promise.resolve();
+let apiServerError = null;
 
 let scheduleStore = null;
 let sendClient = null;
@@ -169,19 +174,6 @@ function chromeUserAgent() {
     darwin: 'Macintosh; Intel Mac OS X 10_15_7',
   }[process.platform] ?? 'X11; Linux x86_64';
   return `Mozilla/5.0 (${os_}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
-}
-
-function extractPhoneFromDeepLink(raw) {
-  // whatsapp://send?phone=1234567890  or  whatsapp:1234567890
-  try {
-    const url = new URL(raw);
-    const fromQuery = url.searchParams.get('phone');
-    if (fromQuery) return fromQuery.replace(/[^\d+]/g, '');
-    const fromPath = (url.hostname + url.pathname).replace(/[^\d+]/g, '');
-    return fromPath || null;
-  } catch {
-    return null;
-  }
 }
 
 function openPhoneChat(win, phone) {
@@ -216,6 +208,7 @@ function handleRemoteCommand(argv) {
 function injectUserCss(win) {
   fs.readFile(USER_CSS_PATH, 'utf8', (err, css) => {
     if (err || !css.trim()) return;
+    if (win.isDestroyed() || win.webContents.isDestroyed()) return;
     win.webContents.insertCSS(css).catch(() => {});
   });
 }
@@ -244,6 +237,7 @@ function buildBridgeSource(token) {
 function injectBridge(win) {
   if (!settings.get('apiBridgeEnabled')) return;
   bridgeClient?.rejectAll('page reloaded, bridge re-injecting');
+  bridgeSessionState = null;
   bridgeToken = crypto.randomBytes(16).toString('hex');
   bridgeClient = new BridgeClient({
     send: (payload) => win.webContents.send(IPC_CALL, { ...payload, token: bridgeToken }),
@@ -254,17 +248,27 @@ function injectBridge(win) {
 }
 
 function handleArgvForDeepLink(argv) {
-  const link = argv.find((a) => a.startsWith('whatsapp:'));
-  if (!link) return;
-  const phone = extractPhoneFromDeepLink(link);
-  if (!phone) return;
+  const destination = argv.map(whatsappDestination).find(Boolean);
+  if (!destination) return;
   if (mainWindow) {
-    openPhoneChat(mainWindow, phone);
+    mainWindow.loadURL(destination);
     mainWindow.show();
     mainWindow.focus();
   } else {
-    pendingDeepLinkPhone = phone;
+    pendingDeepLinkUrl = destination;
   }
+}
+
+function handleExternalWebLink(argv) {
+  const link = argv.find((arg) => /^https?:\/\//i.test(arg));
+  if (!link || whatsappDestination(link)) return false;
+  try {
+    openInPreviousBrowser(link, settings);
+  } catch (err) {
+    console.error('[YAWF] external link handoff failed:', err.message);
+    dialog.showErrorBox('browser handoff failed', `${err.message}\n\n${link}`);
+  }
+  return true;
 }
 
 function scheduleReload(reason) {
@@ -393,29 +397,48 @@ function createMainWindow() {
     saveWindowState(win);
   });
 
-  attachContextMenu(win, i18n.t, { Menu, shell, clipboard });
+  const openLink = (url) => {
+    const destination = whatsappDestination(url);
+    if (destination) {
+      win.loadURL(destination);
+      win.show();
+      win.focus();
+    } else if (/^https?:\/\//.test(url)) {
+      if (settings.get(process.platform === 'win32' ? 'externalBrowserPath' : 'externalBrowserDesktopId')) openInPreviousBrowser(url, settings);
+      else if (!app.isDefaultProtocolClient(new URL(url).protocol.slice(0, -1))) shell.openExternal(url);
+      else dialog.showErrorBox('browser handoff failed', `set a previous browser in yawf preferences before opening external links\n\n${url}`);
+    } else if (/^(mailto|tel):/i.test(url)) {
+      shell.openExternal(url);
+    }
+  };
+  attachContextMenu(win, i18n.t, { Menu, clipboard, openLink });
   win.webContents.setUserAgent(chromeUserAgent());
   win.webContents.setZoomFactor(settings.get('zoomFactor'));
   applySpellCheckerLanguage(win);
   win.loadURL(WHATSAPP_URL);
 
-  // Renderer-initiated navigation away from WhatsApp (a link that slips past the
-  // window-open handler) goes to the system browser, never into this window.
-  win.webContents.on('will-navigate', (e, url) => {
-    if (url.startsWith(WHATSAPP_URL)) return;
-    e.preventDefault();
-    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+  // Route supported WhatsApp links back into this window; other web links use the system browser.
+  win.webContents.on('will-navigate', (details) => {
+    const url = details.url;
+    if (isWhatsAppWebUrl(url)) return;
+    details.preventDefault();
+    openLink(url);
+  });
+  win.webContents.on('will-redirect', (details) => {
+    if (!details.isMainFrame || isWhatsAppWebUrl(details.url)) return;
+    details.preventDefault();
+    openLink(details.url);
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    openLink(url);
     return { action: 'deny' };
   });
 
   // Grant only to WhatsApp Web itself: a cross-origin iframe inside the page must not
   // inherit the microphone/notification grants.
-  const ALLOWED_PERMISSIONS = ['notifications', 'media', 'clipboard-sanitized-write'];
-  const fromWhatsApp = (url) => typeof url === 'string' && url.startsWith(`${WHATSAPP_URL}/`);
+  const ALLOWED_PERMISSIONS = ['notifications', 'media', 'display-capture', 'clipboard-sanitized-write'];
+  const fromWhatsApp = isWhatsAppWebUrl;
   win.webContents.session.setPermissionRequestHandler((_wc, permission, callback, details) => {
     callback(ALLOWED_PERMISSIONS.includes(permission) && fromWhatsApp(details?.requestingUrl));
   });
@@ -425,12 +448,28 @@ function createMainWindow() {
 
   // Screen share in calls: Electron rejects getDisplayMedia without a handler.
   // On Wayland desktopCapturer goes through the PipeWire portal (system picker).
-  win.webContents.session.setDisplayMediaRequestHandler((_req, callback) => {
+  win.webContents.session.setDisplayMediaRequestHandler((req, callback) => {
+    if (!fromWhatsApp(req.securityOrigin) || !req.frame || req.frame !== req.frame.top || !req.userGesture) {
+      callback(null);
+      return;
+    }
     desktopCapturer
       .getSources({ types: ['screen', 'window'] })
-      .then((s) => callback(s[0] ? { video: s[0] } : {}))
-      .catch(() => callback({}));
-  });
+      .then(async (sources) => {
+        if (!sources.length) return callback(null);
+        const { response } = await dialog.showMessageBox(win, {
+          type: 'question',
+          title: 'Share screen or window',
+          message: 'Choose what to share with WhatsApp',
+          buttons: [...sources.map((source) => source.name), 'Cancel'],
+          defaultId: sources.length,
+          cancelId: sources.length,
+          noLink: true,
+        });
+        callback(response < sources.length && req.frame && !req.frame.isDestroyed() ? { video: sources[response] } : null);
+      })
+      .catch(() => callback(null));
+  }, { useSystemPicker: true });
 
   win.on('close', (e) => {
     if (!quitting && settings.get('closeToTray')) {
@@ -445,7 +484,7 @@ function createMainWindow() {
 
   win.webContents.on('did-finish-load', () => {
     // The offline page also fires this; resetting then would defeat the backoff.
-    if (win.webContents.getURL().startsWith(WHATSAPP_URL)) reloadBackoffMs = 2000;
+    if (fromWhatsApp(win.webContents.getURL())) reloadBackoffMs = 2000;
     injectUserCss(win);
     injectBridge(win);
   });
@@ -562,8 +601,9 @@ async function stopApiServer() {
 // whenever apiEnabled/apiPort/apiBindAddress change. A failed listen() (e.g.
 // EADDRINUSE from a second --profile sharing the default port) must not take
 // the rest of the app down with it, same spirit as the tray-creation try/catch.
-async function startApiServerIfEnabled() {
+async function applyApiServerSettings() {
   await stopApiServer();
+  apiServerError = null;
   if (!settings.get('apiEnabled')) return;
   if (!['127.0.0.1', 'localhost', '::1'].includes(settings.get('apiBindAddress'))) {
     console.warn('[YAWF] API bound to a non-loopback address over plain HTTP: keys travel unencrypted');
@@ -587,8 +627,14 @@ async function startApiServerIfEnabled() {
     await server.start();
     apiServer = server;
   } catch (err) {
+    apiServerError = err.message;
     console.error('[YAWF] API server failed to start:', err.message);
   }
+}
+
+function startApiServerIfEnabled() {
+  apiTransition = apiTransition.then(applyApiServerSettings, applyApiServerSettings);
+  return apiTransition;
 }
 
 // Drives the open WhatsApp page to send a message (see preload's sendMessage). Serialized:
@@ -612,10 +658,11 @@ async function runDueScheduled() {
     try {
       await sendWhatsAppMessage({ chat: item.chat, text: item.text });
       scheduleStore.finish(item.id, { ok: true });
-      notify(i18n.t('schedule.sent', { chat: item.chat }));
+      notify(i18n.t('schedule.submitted', { chat: item.chat }));
     } catch (err) {
-      scheduleStore.finish(item.id, { ok: false, error: err.message });
-      notify(i18n.t('schedule.failed', { chat: item.chat, error: err.message }));
+      const unknown = /timed out|page reloaded|send not confirmed|renderer/i.test(err.message);
+      scheduleStore.finish(item.id, { ok: false, unknown, error: err.message });
+      notify(i18n.t(unknown ? 'schedule.unknown' : 'schedule.failed', { chat: item.chat, error: err.message }));
     }
   }
 }
@@ -623,18 +670,24 @@ async function runDueScheduled() {
 function registerIpc() {
   handleTrusted('i18n:get-dict', () => i18n.dict);
   handleTrusted('settings:get-all', () => publicSettings());
-  handleTrusted('settings:set', (_e, key, value) => {
+  handleTrusted('links:make-default', async () => {
+    const result = await registerAsDefault(settings, app);
+    if (result.needsManualSelection && process.platform === 'win32') shell.openExternal('ms-settings:defaultapps');
+    return result;
+  });
+  handleTrusted('settings:set', async (_e, key, value) => {
     // The passphrase hash only changes through lock:set / lock:remove, which check the old passphrase.
     if (key === 'appLock') throw new Error('appLock is not settable here');
     settings.set(key, value);
     if (key === 'autostart') app.setLoginItemSettings({ openAtLogin: !!value });
-    if (['apiEnabled', 'apiPort', 'apiBindAddress'].includes(key)) startApiServerIfEnabled();
+    if (['apiEnabled', 'apiPort', 'apiBindAddress'].includes(key)) await startApiServerIfEnabled();
     if (key === 'apiBridgeEnabled') {
       // injectBridge() only runs from did-finish-load, so flip it on/off immediately
       // by reloading rather than leaving the change to take effect on the next
       // otherwise-triggered reload (crash recovery, idle reset, manual refresh).
       bridgeClient?.rejectAll('bridge disabled');
       if (!value) bridgeClient = null;
+      bridgeSessionState = null;
       mainWindow?.loadURL(WHATSAPP_URL);
     }
     broadcastSettings();
@@ -700,6 +753,7 @@ function registerIpc() {
     port: settings.get('apiPort'),
     bindAddress: settings.get('apiBindAddress'),
     running: !!apiServer,
+    error: apiServerError,
     sessionState: bridgeSessionState,
   }));
   handleTrusted('api:list-keys', () => apiKeyStore.list());
@@ -733,12 +787,8 @@ function registerIpc() {
   onFromMainWindow(IPC_EVENT, (_e, msg) => {
     if (!msg || msg.token !== bridgeToken) return;
     if (!ALLOWED_PUSH_EVENTS.includes(msg.type)) return;
-    let data;
-    try {
-      data = JSON.parse(JSON.stringify(msg.data));
-    } catch {
-      return;
-    }
+    const data = validateBridgeEvent(msg.type, msg.data);
+    if (!data) return;
     if (msg.type === 'session.status') {
       bridgeSessionState = data.state;
     } else {
@@ -814,6 +864,7 @@ app.on('web-contents-created', (_e, contents) => {
 
 app.on('second-instance', (_e, argv) => {
   if (handleRemoteCommand(argv)) return;
+  if (handleExternalWebLink(argv)) return;
   if (mainWindow) {
     mainWindow.show();
     mainWindow.focus();
@@ -829,6 +880,10 @@ app.on('open-url', (e, url) => {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   settings = new Settings(app.getPath('userData'));
+  if (handleExternalWebLink(process.argv)) {
+    app.quit();
+    return;
+  }
   i18n = createI18n(app.getLocale());
   app.setAsDefaultProtocolClient('whatsapp');
 
@@ -889,11 +944,11 @@ app.whenReady().then(() => {
     console.error('[YAWF] tray unavailable:', err.message);
   }
 
-  if (pendingDeepLinkPhone) {
-    openPhoneChat(mainWindow, pendingDeepLinkPhone);
-    pendingDeepLinkPhone = null;
+  if (pendingDeepLinkUrl) {
+    mainWindow.loadURL(pendingDeepLinkUrl);
+    pendingDeepLinkUrl = null;
   } else {
-    handleArgvForDeepLink(process.argv);
+    if (!handleExternalWebLink(process.argv)) handleArgvForDeepLink(process.argv);
   }
 
   app.on('activate', () => {

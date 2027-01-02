@@ -47,12 +47,13 @@ test('finish records outcome, only pending can be cancelled, state survives rest
   assert.deepEqual(again.list().map((i) => [i.chat, i.status, i.error]), [['A', 'failed', 'chat not found']]);
 });
 
-test('an item left "sending" by a dead process becomes failed:interrupted', () => {
+test('an item left "sending" by a dead process becomes unknown and stays that way', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yawf-sched-'));
   const s = new ScheduleStore(dir);
   const t = 7_000_000;
   s.add({ chat: 'A', text: 'x', sendAt: t + 1 }, t);
   s.takeDue(t + 1);
   const again = new ScheduleStore(dir);
-  assert.deepEqual(again.list().map((i) => [i.status, i.error]), [['failed', 'interrupted']]);
+  assert.deepEqual(again.list().map((i) => [i.status, i.error]), [['unknown', 'interrupted; check the chat before sending again']]);
+  assert.equal(new ScheduleStore(dir).list()[0].status, 'unknown');
 });

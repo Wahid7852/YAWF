@@ -39,6 +39,8 @@ in `README.md`.
 
 ```bash
 npm ci
+npm run lint
+npm test
 npm run dist:linux
 npm run dist:win   # needs wine on Linux; CI builds this on windows-latest
 desktop-file-validate dist/linux-unpacked/*.desktop 2>/dev/null || true

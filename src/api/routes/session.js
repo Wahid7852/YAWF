@@ -36,7 +36,7 @@ function sessionRouter(apiKeyStore, getBridgeClient) {
       const qr = await bridgeClient.call('session.getQr');
       res.json(qr);
     } catch (err) {
-      res.status(404).json({ error: err.message });
+      res.status(/no QR code/.test(err.message) ? 404 : 502).json({ error: err.message });
     }
   });
 

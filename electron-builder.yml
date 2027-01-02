@@ -20,8 +20,6 @@ linux:
   description: >-
     Wraps WhatsApp Web with crash auto-recovery, idle heap reset, multi-profile
     support, clipboard image paste, screenshot-to-chat, and markdown shortcuts.
-  mimeTypes:
-    - x-scheme-handler/whatsapp
   executableName: yawf
   # arm64 isn't listed: nothing here has been built or tested for it, and the
   # CI runner is x64-only with no cross-build step, so declaring arm64 targets
@@ -56,8 +54,10 @@ portable:
   artifactName: ${productName}-${version}-portable.${ext}
 
 protocols:
-  name: WhatsApp
-  schemes: [whatsapp]
+  - name: WhatsApp
+    schemes: [whatsapp]
+  - name: Web links
+    schemes: [http, https]
 
 deb:
   depends:

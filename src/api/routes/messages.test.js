@@ -38,9 +38,12 @@ test('POST sends now, validates, and maps sender errors to 502', async () => {
   try {
     const h = key('operator');
     const post = (body) => fetch(base, { method: 'POST', headers: h, body: JSON.stringify(body) });
-    assert.equal((await post({ chat: 'Mom', text: 'hi' })).status, 200);
+    const submitted = await post({ chat: 'Mom', text: 'hi' });
+    assert.equal(submitted.status, 200);
+    assert.deepEqual(await submitted.json(), { submitted: true });
     assert.deepEqual(sent, [{ chat: 'Mom', text: 'hi' }]);
     assert.equal((await post({ chat: 'Mom' })).status, 400);
+    assert.equal((await post({ chat: 'Mom', text: 'x'.repeat(4001) })).status, 400);
     assert.equal((await post({ chat: 'boom', text: 'x' })).status, 502);
   } finally {
     await server.stop();

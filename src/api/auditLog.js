@@ -22,6 +22,8 @@ class AuditLog extends EventEmitter {
     this._maxBackups = maxBackups;
     fs.mkdirSync(path.dirname(this._file), { recursive: true });
     this._size = this._statSize();
+    this._writeQueue = Promise.resolve();
+    this._pendingWrites = 0;
   }
 
   _statSize() {
@@ -40,6 +42,26 @@ class AuditLog extends EventEmitter {
     this._size += Buffer.byteLength(line);
     this.emit('entry', record);
     return record;
+  }
+
+  appendAsync(entry) {
+    if (this._pendingWrites >= 1000) return Promise.reject(new Error('audit log queue is full'));
+    this._pendingWrites += 1;
+    const record = { ts: new Date().toISOString(), ...entry };
+    const write = async () => {
+      try {
+        this._rotateIfNeeded();
+        const line = JSON.stringify(record) + '\n';
+        await fs.promises.appendFile(this._file, line, { mode: 0o600 });
+        this._size += Buffer.byteLength(line);
+        this.emit('entry', record);
+        return record;
+      } finally {
+        this._pendingWrites -= 1;
+      }
+    };
+    this._writeQueue = this._writeQueue.then(write, write);
+    return this._writeQueue;
   }
 
   _rotateIfNeeded() {

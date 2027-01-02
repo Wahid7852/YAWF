@@ -91,6 +91,8 @@ more than 10 minutes overdue at its time (app was closed) is marked `missed` ins
 backs the in-app dialog (`Ctrl+Shift+L`). Selectors are best-effort DOM hooks and need retuning if WhatsApp
 Web's markup changes, like the rest of the bridge.
 
+The immediate-send response is `{ "submitted": true }`. This means the composer cleared after pressing Enter; it does not prove server delivery or recipient receipt. Duplicate visible chat names are rejected. A scheduled send interrupted during submission is marked `unknown` and is not retried automatically; check the chat before sending again.
+
 ## Webhooks
 
 Register a URL, an event list, and a secret. Deliveries are signed:
@@ -113,6 +115,7 @@ Events: `session.status`, `message.received`, `message.ack`, `message.revoked`,
 
 Delivery retries 0/5s/30s (configurable per webhook), best-effort - an in-flight
 delivery is not persisted across an app restart.
+Webhook URLs use HTTPS except for loopback development endpoints. Redirects are rejected. At most 20 deliveries are in flight at once; excess deliveries are marked failed.
 
 ## Rate limiting
 

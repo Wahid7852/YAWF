@@ -140,5 +140,11 @@
   "prefs.snippets.label": "Snippets",
   "prefs.snippets.hint": "One per line: ;addr = 12 Main St. Type ;addr then Space or Tab in a chat to expand. Use \\\\n for a line break.",
   "schedule.sent": "Scheduled message sent to {chat}",
-  "schedule.failed": "Scheduled message to {chat} failed: {error}"
+  "schedule.failed": "Scheduled message to {chat} failed: {error}",
+  "schedule.submitted": "Scheduled message submitted to {chat}",
+  "schedule.unknown": "Check {chat} before retrying; delivery is uncertain: {error}",
+  "prefs.links.default": "open system web links through yawf",
+  "prefs.links.makeDefault": "make default",
+  "prefs.links.manual": "choose yawf for http and https in your system default apps settings",
+  "prefs.links.enabled": "web links now open through yawf; other sites use {browser}"
 }

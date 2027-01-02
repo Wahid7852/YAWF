@@ -27,6 +27,13 @@ test('create() requires url and secret', () => {
   assert.throws(() => store.create({ url: 'https://example.com' }));
 });
 
+test('webhook URLs and headers reject unsafe defaults', () => {
+  const store = new WebhookStore(tempDir());
+  assert.throws(() => store.create({ url: 'http://example.com', secret: 's' }), /https/);
+  assert.throws(() => store.create({ url: 'https://example.com', secret: 's', headers: { 'x-yawf-signature': 'fake' } }), /reserved/);
+  assert.doesNotThrow(() => store.create({ url: 'http://127.0.0.1:8000/hook', secret: 's' }));
+});
+
 test('create() clamps retryCount into [0, 5]', () => {
   const store = new WebhookStore(tempDir());
   assert.equal(store.create({ url: 'https://e.com', secret: 's', retryCount: 99 }).retryCount, 5);

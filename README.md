@@ -52,7 +52,8 @@ npm start
 
 - Tray icon with unread count, system notifications, autostart
 - Multiple accounts: `yawf --profile <name>`, one isolated session per profile
-- Open a chat by phone number (dialog or `whatsapp:` deep link)
+- Open WhatsApp Web chats and group invites inside the app from links in the page, context menus, or URL command-line arguments (`web.whatsapp.com`, `chat.whatsapp.com`, `wa.me`, `api.whatsapp.com/send`, `whatsapp:`)
+- In newly built Linux packages, Preferences can make YAWF the system handler for web links; non-WhatsApp links open in the browser that was previously the default. Windows still requires selecting YAWF for HTTP and HTTPS in Default apps after registration.
 - CLI remote control: `yawf --show | --hide | --refresh | --quit`
 - Custom CSS: `~/.config/yawf/user.css` (Linux), `%APPDATA%\yawf\user.css` (Windows)
 - 16 UI languages, follows the OS locale
